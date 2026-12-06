@@ -1,0 +1,8 @@
+{
+  "name": "Combat Calisthenics",
+  "description": "Military-inspired calisthenics mobile app prototype with personalized risk analysis, daily bodyweight training plans, trainer reviews, and approved gear.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
