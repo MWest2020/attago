@@ -18,11 +18,13 @@ The in-app working title is still "Combat Calisthenics" (`index.html`, `src/data
   leave it alone so AI Studio keeps working, and never put the app's code there.
 - `tests/smoke.mjs` is the Playwright smoke test of `dist/`.
 - Phones: below Tailwind's `sm` (640 px) the app is full screen (`sm:` classes in
-  `src/components/PhoneFrame.tsx` and `src/App.tsx`: a compact header, the screen tabs in a bottom
-  bar); from `sm` up it is the phone mock-up showcase. `safe-pad` (`src/index.css`) keeps content
-  clear of the system bars in the APK. The smoke test checks both on a 412 and a 360 px phone.
+  `src/components/PhoneFrame.tsx` and `src/App.tsx`: a compact header with a hamburger button that
+  opens Menu as a drawer, Daily Plan and My Life as two tabs in a bottom bar and by swiping);
+  from `sm` up it is the phone mock-up showcase. `safe-pad` (`src/index.css`) keeps content clear
+  of the system bars in the APK. The smoke test checks the tabs and the hamburger on a 412 and a
+  360 px phone (visible, on screen, not covered) and opens the drawer.
 - `src/components/LandingSite.tsx` is a landing page inside the same build, shown at `#site`
-  (the globe button); the APK always starts in the app.
+  (the Website button in the Menu drawer); the APK always starts in the app.
 - Exercise photos: `src/assets/images/studio_*.jpg`, recoloured for skin tone and outfit in a
   canvas (`src/utils/recolorStudioImage.ts`). They ship in the APK, so keep them small: JPEG
   quality ~82 (AI Studio's originals were 10x larger; PR #6 recompressed them).

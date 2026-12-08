@@ -101,6 +101,9 @@ async function run(name, contextOptions, { phone = false } = {}) {
       const menuBtn = page.getByRole('button', { name: 'Menu', exact: true });
       const menuBox = await menuBtn.boundingBox();
       if (!menuBox) throw new Error('hamburger "Menu" button is not shown');
+      if (menuBox.x < 0 || menuBox.x + menuBox.width > page.viewportSize().width) throw new Error('hamburger "Menu" button is off screen');
+      const label = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.getAttribute('aria-label') ?? '', [menuBox.x + menuBox.width / 2, menuBox.y + menuBox.height / 2]);
+      if (label !== 'Menu') throw new Error('hamburger "Menu" button is covered');
     });
     await step('screen tab "2. My Life"', async () => {
       await page.getByRole('button', { name: '2. My Life', exact: true }).click({ timeout: 5000 });
