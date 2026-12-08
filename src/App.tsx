@@ -13,6 +13,7 @@ import {
   OptionsModal,
   ProsModal,
 } from './components/Modals';
+import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { PhoneFrame } from './components/PhoneFrame';
 import {
   DailyPlanScreen,
@@ -221,6 +222,12 @@ export default function App() {
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle('dark', theme === 'dark');
+    // in the APK: status and navigation bar icons that stay readable in both themes
+    if (Capacitor.isNativePlatform()) {
+      SystemBars.setStyle({
+        style: theme === 'dark' ? SystemBarsStyle.Dark : SystemBarsStyle.Light,
+      }).catch(() => {});
+    }
     try {
       window.localStorage.setItem('cc_theme', theme);
     } catch {

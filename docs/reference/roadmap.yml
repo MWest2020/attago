@@ -15,7 +15,7 @@ phases:
   - {id: app, name: "A real app", summary: "full-screen on phones, the plan and progress kept, decisions on AI features and the store"}
 done_means:
   - {item: "CI on every PR: typecheck, build, a check that no API key ships, the Playwright smoke test, the APK", status: done, evidence: "https://github.com/MWest2020/attago/pull/1"}
-  - {item: "Every merge to main publishes the web demo at attago.pages.dev (noindex) and a signed APK at a stable link", status: open, evidence: ""}
+  - {item: "Every merge to main publishes the web demo at attago.pages.dev (noindex) and a signed APK at a stable link", status: done, evidence: "https://github.com/MWest2020/attago/releases/tag/build-7"}
   - {item: "A preview of every PR on Cloudflare Pages, linked in the PR with its APK", status: done, evidence: "https://github.com/MWest2020/attago/pull/1 (preview comment)"}
   - {item: "AGENTS.md and docs/how-to/release.md: commands, rules, install, rollback, signing", status: done, evidence: "https://github.com/MWest2020/attago/pull/1"}
   - {item: "The app full-screen on a phone (no mock phone frame inside the real one, no overflowing header)", status: done, evidence: "https://github.com/MWest2020/attago/pull/4"}

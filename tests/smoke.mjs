@@ -39,17 +39,20 @@ const failures = [];
 
 async function run(name, contextOptions, { phone = false } = {}) {
   const context = await browser.newContext({ ...contextOptions, locale: 'en-US' });
-  const page = await context.newPage();
   const problems = [];
-  page.on('pageerror', (e) => problems.push(`script error: ${e.message}`));
-  page.on('console', (m) => { if (m.type() === 'error') problems.push(`console error: ${m.text()}`); });
-  page.on('request', (r) => {
-    const url = r.url();
-    if (url.startsWith(origin) || url.startsWith('data:') || url.startsWith('blob:')) return;
-    problems.push(`request outside the app: ${url}`);
-  });
-  page.on('requestfailed', (r) => problems.push(`failed request: ${r.url()}`));
-  page.on('response', (r) => { if (r.status() >= 400) problems.push(`HTTP ${r.status()}: ${r.url()}`); });
+  const watch = (page) => {
+    page.on('pageerror', (e) => problems.push(`script error: ${e.message}`));
+    page.on('console', (m) => { if (m.type() === 'error') problems.push(`console error: ${m.text()}`); });
+    page.on('request', (r) => {
+      const url = r.url();
+      if (url.startsWith(origin) || url.startsWith('data:') || url.startsWith('blob:')) return;
+      problems.push(`request outside the app: ${url}`);
+    });
+    page.on('requestfailed', (r) => problems.push(`failed request: ${r.url()}`));
+    page.on('response', (r) => { if (r.status() >= 400) problems.push(`HTTP ${r.status()}: ${r.url()}`); });
+    return page;
+  };
+  let page = watch(await context.newPage());
 
   const step = async (label, fn) => {
     try {
@@ -119,6 +122,15 @@ async function run(name, contextOptions, { phone = false } = {}) {
     await page.getByRole('button', { name: /START WORKOUT/i }).first().click();
     await page.getByRole('dialog').first().waitFor({ state: 'visible', timeout: 5000 });
     await page.screenshot({ path: `${OUT}/${name}-5-workout.png` });
+  });
+
+  // AI Studio's landing page inside the same build: it too may not call anything outside the app.
+  // A fresh tab, so leaving the workout does not abort its image loads (a "failed request").
+  page = watch(await context.newPage());
+  await step('the website (#site) opens', async () => {
+    await page.goto(`${origin}/#site`, { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: /€1 UNLOCK/i }).first().waitFor({ timeout: 10000 });
+    await page.screenshot({ path: `${OUT}/${name}-6-site.png`, fullPage: true });
   });
 
   await context.close();

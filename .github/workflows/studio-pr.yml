@@ -1,0 +1,57 @@
+# The AI Studio route (README.md, "Working with AI Studio"): AI Studio syncs to the branch
+# `studio`, never to main. On every push to `studio` this opens a PR studio -> main, or leaves
+# the open one in place (the push already updated it). The PR runs the normal pipeline (ci.yml);
+# merge it when CI is green, with a squash merge. Nothing here merges or pushes.
+#
+# A PR opened with the workflow token does not start ci.yml's pull_request run (GitHub does not
+# let the token trigger workflows), so on opening it starts ci.yml on the branch by hand; later
+# pushes to `studio` come from AI Studio and run ci.yml as a normal PR update.
+# Needs the repo setting "Allow GitHub Actions to create and approve pull requests".
+name: studio-pr
+on:
+  push:
+    branches: [studio]
+permissions:
+  contents: read
+  pull-requests: write
+  actions: write   # gh workflow run ci.yml
+concurrency:
+  group: studio-pr
+  cancel-in-progress: false
+
+jobs:
+  pr:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Open the PR studio -> main, or keep the open one
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          ahead=$(gh api "repos/$REPO/compare/main...studio" --jq .ahead_by)
+          if [ "$ahead" = "0" ]; then
+            echo "studio has nothing that main lacks: no PR."
+            exit 0
+          fi
+          num=$(gh pr list -R "$REPO" --head studio --base main --state open --json number --jq '.[0].number // empty')
+          if [ -n "$num" ]; then
+            echo "PR #$num is open; this push updated it and its CI runs as a pull_request."
+            exit 0
+          fi
+          body=$(cat <<'EOF'
+          A sync from Google AI Studio to the branch `studio` (README.md, "Working with AI Studio").
+
+          Before merging:
+          - [ ] CI is green (typecheck, build, no API key, smoke test, APK). If `bun install --frozen-lockfile` fails, AI Studio rewrote `bun.lock`: restore it in this branch and run `bun install`.
+          - [ ] The pipeline files are still there: `android/`, `.github/`, `capacitor.config.ts`, the `@fontsource` imports in `src/main.tsx`, the Capacitor and Playwright entries in `package.json`.
+          - [ ] No GoFundMe in the app (Instagram only); no external requests or keys.
+          - [ ] Merge with **squash**. Never force-push over main.
+          EOF
+          )
+          url=$(gh pr create -R "$REPO" --head studio --base main \
+            --title "AI Studio sync ($(date -u +%Y-%m-%d))" --body "$body")
+          echo "Opened $url"
+          gh workflow run ci.yml -R "$REPO" --ref studio
+          echo "Started ci.yml on studio; its checks show on the PR."

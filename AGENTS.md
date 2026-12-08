@@ -17,9 +17,17 @@ The in-app working title is still "Combat Calisthenics" (`index.html`, `src/data
   Android template** (a "Hello Android" Compose stub with Firebase). The pipeline does not build it;
   leave it alone so AI Studio keeps working, and never put the app's code there.
 - `tests/smoke.mjs` is the Playwright smoke test of `dist/`.
-- Phones: below Tailwind's `sm` (640 px) the app is full screen (`max-sm:` classes in
-  `src/components/PhoneFrame.tsx` and the header in `src/App.tsx`); from `sm` up it is the phone
-  mock-up showcase. `safe-pad` (`src/index.css`) keeps content clear of the system bars in the APK.
+- Phones: below Tailwind's `sm` (640 px) the app is full screen (`sm:` classes in
+  `src/components/PhoneFrame.tsx` and `src/App.tsx`: a compact header, the screen tabs in a bottom
+  bar); from `sm` up it is the phone mock-up showcase. `safe-pad` (`src/index.css`) keeps content
+  clear of the system bars in the APK. The smoke test checks both on a 412 and a 360 px phone.
+- `src/components/LandingSite.tsx` is a landing page inside the same build, shown at `#site`
+  (the globe button); the APK always starts in the app.
+- Exercise photos: `src/assets/images/studio_*.jpg`, recoloured for skin tone and outfit in a
+  canvas (`src/utils/recolorStudioImage.ts`). They ship in the APK, so keep them small: JPEG
+  quality ~82 (AI Studio's originals were 10x larger; PR #6 recompressed them).
+- `README.md` is for people: what Attago is, the links, install, and the AI Studio route
+  (AI Studio syncs to the branch `studio`; `.github/workflows/studio-pr.yml` opens the PR).
 - `.github/workflows/ci.yml` is the whole pipeline; `docs/how-to/release.md` explains it.
 - Roadmap: `docs/reference/roadmap.yml` (shown on westerweel.work/nu/; mark an item done only with
   evidence, in the same PR).
@@ -27,7 +35,9 @@ The in-app working title is still "Combat Calisthenics" (`index.html`, `src/data
 ## Commands
 
 Package manager is **bun** (`bun.lock` is the lockfile AI Studio keeps too; CI runs
-`bun install --frozen-lockfile`, so add dependencies with `bun add`, never npm). On a host without
+`bun install --frozen-lockfile`, so add dependencies with `bun add`, never npm). AI Studio
+rewrites `bun.lock` from its own dependency list and drops ours (Capacitor, `@fontsource`,
+Playwright); a sync that fails on the frozen lockfile needs `bun.lock` restored and `bun install`. On a host without
 bun: `npx --yes bun@1.4.5 <args>`.
 
 ```
