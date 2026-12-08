@@ -54,8 +54,9 @@ On a push to main also:
 
 The release keystore was generated on 8 Dec 2026 and lives at `~/.config/attago/attago-release.jks`
 on the agent host (passwords in `~/.config/attago/keystore.env`, alias `attago`, valid 10 000 days),
-and in the repo secrets `ATTAGO_KEYSTORE_B64` (the file, base64), `ATTAGO_KEYSTORE_PASSWORD`,
-`ATTAGO_KEY_ALIAS` and `ATTAGO_KEY_PASSWORD`. Certificate SHA-256:
+and in the repo secrets `ATTAGO_KEYSTORE_B64` (the file, base64), `ATTAGO_KEYSTORE_PASSWORD` and
+`ATTAGO_KEY_PASSWORD` (the alias `attago` is set in the workflow: as a secret it would mask the
+word attago in every log). CI checks that a signed APK carries this certificate. Certificate SHA-256:
 `18:EA:DC:B9:D9:F1:81:5D:AC:87:A3:F3:4F:0A:32:DF:80:E8:D3:3B:56:A2:EF:49:57:24:F5:F2:D9:CB:FE:3D`.
 
 `android/app/build.gradle` signs only when all four `ATTAGO_*` variables are set (a partial set

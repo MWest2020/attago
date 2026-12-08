@@ -56,7 +56,7 @@ The APK needs JDK 21 and the Android SDK; CI has both, the agent host does not.
 - **Public sites:** only `attago.pages.dev` (and its PR previews), `noindex` via `public/_headers`.
   No custom domain or other public site without Mark's explicit "mag openbaar".
 - **Signing:** the release key lives outside the repo (`~/.config/attago/` on the agent host) and in
-  the repo secrets `ATTAGO_KEYSTORE_B64`, `ATTAGO_KEYSTORE_PASSWORD`, `ATTAGO_KEY_ALIAS`,
-  `ATTAGO_KEY_PASSWORD`. Never commit a `.jks`/`.keystore` (`.gitignore` refuses them). Losing the
+  the repo secrets `ATTAGO_KEYSTORE_B64`, `ATTAGO_KEYSTORE_PASSWORD`, `ATTAGO_KEY_PASSWORD`
+  (alias `attago`, set in the workflow). Never commit a `.jks`/`.keystore` (`.gitignore` refuses them). Losing the
   key means every phone has to uninstall once before the next APK installs.
 - Work in a branch and a PR; CI must be green; squash-merge.

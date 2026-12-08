@@ -77,6 +77,7 @@ jobs:
     timeout-minutes: 30
     env:
       HAVE_KEY: ${{ secrets.ATTAGO_KEYSTORE_B64 != '' }}
+      ATTAGO_CERT_SHA256: 18eadcb9d9f1815dac87a3f34f0a32df80e8d33b56a2ef495724f5f2d9cbfe3d
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -101,7 +102,7 @@ jobs:
         env:
           KEYSTORE_B64: ${{ secrets.ATTAGO_KEYSTORE_B64 }}
           ATTAGO_KEYSTORE_PASSWORD: ${{ secrets.ATTAGO_KEYSTORE_PASSWORD }}
-          ATTAGO_KEY_ALIAS: ${{ secrets.ATTAGO_KEY_ALIAS }}
+          ATTAGO_KEY_ALIAS: attago  # not a secret (a secret would mask the word attago in every log)
           ATTAGO_KEY_PASSWORD: ${{ secrets.ATTAGO_KEY_PASSWORD }}
           RUN_NUMBER: ${{ github.run_number }}
         run: |
@@ -131,7 +132,13 @@ jobs:
           if grep "^uses-permission" badging.txt | grep -v -e "name='android.permission.INTERNET'" -e "name='work.westerweel.attago.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'"; then
             echo "::error::the APK asks for a permission other than INTERNET (above)"; exit 1
           fi
-          "$bt/apksigner" verify --print-certs "$apk" | grep -E "Signer #1 certificate (DN|SHA-256)"
+          "$bt/apksigner" verify --print-certs "$apk" > certs.txt 2>&1 || { cat certs.txt; echo "::error::the APK signature does not verify"; exit 1; }
+          cat certs.txt
+          # a signed build carries the Attago key (docs/how-to/release.md, Signing): another key would
+          # make every phone uninstall first
+          if [ "$HAVE_KEY" = true ] && ! grep -q "SHA-256 digest: $ATTAGO_CERT_SHA256" certs.txt; then
+            echo "::error::the APK is not signed with the Attago key ($ATTAGO_CERT_SHA256)"; exit 1
+          fi
           ls -l "$apk"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
