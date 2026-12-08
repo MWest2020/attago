@@ -88,23 +88,45 @@ async function run(name, contextOptions, { phone = false } = {}) {
         if (f.radius !== '0px' || f.width < innerWidth - 1) throw new Error(`a mock phone frame shows (${JSON.stringify(f)})`);
       }
     });
-    await step('the screen tabs are visible and on top', async () => {
-      for (const tab of ['1. Daily Plan', '2. My Life', '3. Menu']) {
+    await step('the screen tabs and hamburger menu are visible and on top', async () => {
+      for (const tab of ['1. Daily Plan', '2. My Life']) {
         const box = await page.getByRole('button', { name: tab, exact: true }).boundingBox();
         if (!box) throw new Error(`tab "${tab}" is not shown`);
         const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.textContent ?? '', [box.x + box.width / 2, box.y + box.height / 2]);
         if (!hit.includes(tab)) throw new Error(`tab "${tab}" is covered by "${hit.slice(0, 40)}"`);
       }
+      const menuBtn = page.getByRole('button', { name: 'Menu', exact: true });
+      const menuBox = await menuBtn.boundingBox();
+      if (!menuBox) throw new Error('hamburger "Menu" button is not shown');
     });
-  }
-  for (const [i, tab] of ['2. My Life', '3. Menu', '1. Daily Plan'].entries()) {
-    await step(`screen tab "${tab}"`, async () => {
-      const button = page.getByRole('button', { name: tab, exact: true });
-      // on a wide desktop all three screens show side by side and the tabs are hidden
-      if (phone || (await button.isVisible())) await button.click({ timeout: 5000 });
+    await step('screen tab "2. My Life"', async () => {
+      await page.getByRole('button', { name: '2. My Life', exact: true }).click({ timeout: 5000 });
       await page.waitForTimeout(300);
-      await page.screenshot({ path: `${OUT}/${name}-${i + 2}-tab.png` });
+      await page.screenshot({ path: `${OUT}/${name}-2-tab.png` });
     });
+    await step('hamburger menu drawer opens and closes', async () => {
+      await page.getByRole('button', { name: 'Menu', exact: true }).click({ timeout: 5000 });
+      const drawer = page.getByRole('dialog').first();
+      await drawer.waitFor({ state: 'visible', timeout: 5000 });
+      await page.screenshot({ path: `${OUT}/${name}-3-tab.png` });
+      await page.keyboard.press('Escape');
+      await drawer.waitFor({ state: 'detached', timeout: 5000 });
+    });
+    await step('screen tab "1. Daily Plan"', async () => {
+      await page.getByRole('button', { name: '1. Daily Plan', exact: true }).click({ timeout: 5000 });
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: `${OUT}/${name}-4-tab.png` });
+    });
+  } else {
+    for (const [i, tab] of ['2. My Life', '3. Menu', '1. Daily Plan'].entries()) {
+      await step(`screen tab "${tab}"`, async () => {
+        const button = page.getByRole('button', { name: tab, exact: true });
+        // on a wide desktop all three screens show side by side and the tabs are hidden
+        if (await button.isVisible()) await button.click({ timeout: 5000 });
+        await page.waitForTimeout(300);
+        await page.screenshot({ path: `${OUT}/${name}-${i + 2}-tab.png` });
+      });
+    }
   }
   await step('an exercise opens full screen and closes', async () => {
     // the expand button of the first exercise (the row's first button is its checkbox)

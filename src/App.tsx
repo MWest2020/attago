@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Check, Globe, LayoutGrid, Smartphone } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type TouchEvent } from 'react';
+import { Check, Globe, LayoutGrid, Menu, Smartphone, X } from 'lucide-react';
 import {
   FullscreenDemoModal,
   FullscreenWorkoutModal,
@@ -203,6 +203,88 @@ export default function App() {
   // Menu modals (FigureModal has its own flag so it can open over Fullscreen demo)
   const [figureModalOpen, setFigureModalOpen] = useState(false);
   const [activeModal, setActiveModal] = useState<MenuModalKind>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Mobile horizontal touch-swipe between Daily Plan (0) and My Life (1)
+  const mobileScreen: 0 | 1 = activeScreen === 1 ? 1 : 0;
+  const [swipeOffsetPx, setSwipeOffsetPx] = useState(0);
+  const [isSwiping, setIsSwiping] = useState(false);
+  const swipeRef = useRef<{
+    startX: number;
+    startY: number;
+    startTime: number;
+    axis: 'x' | 'y' | null;
+    blocked: boolean;
+    lastOffset: number;
+  } | null>(null);
+  const drawerSwipeStartX = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileMenuOpen]);
+
+  const handleStageTouchStart = (e: TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length !== 1) return;
+    const target = e.target as HTMLElement | null;
+    const blocked = Boolean(
+      target?.closest('input, textarea, select, [data-no-swipe]')
+    );
+    const touch = e.touches[0];
+    swipeRef.current = {
+      startX: touch.clientX,
+      startY: touch.clientY,
+      startTime: Date.now(),
+      axis: null,
+      blocked,
+      lastOffset: 0,
+    };
+  };
+
+  const handleStageTouchMove = (e: TouchEvent<HTMLDivElement>) => {
+    const state = swipeRef.current;
+    if (!state || state.blocked || e.touches.length !== 1) return;
+    const touch = e.touches[0];
+    const dx = touch.clientX - state.startX;
+    const dy = touch.clientY - state.startY;
+
+    if (state.axis === null) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      state.axis = Math.abs(dx) > Math.abs(dy) * 1.25 ? 'x' : 'y';
+      if (state.axis === 'x') setIsSwiping(true);
+    }
+
+    if (state.axis !== 'x') return;
+    const atLeftEdge = mobileScreen === 0 && dx > 0;
+    const atRightEdge = mobileScreen === 1 && dx < 0;
+    const damped = atLeftEdge || atRightEdge ? dx * 0.2 : dx;
+    state.lastOffset = damped;
+    setSwipeOffsetPx(damped);
+  };
+
+  const handleStageTouchEnd = () => {
+    const state = swipeRef.current;
+    swipeRef.current = null;
+    if (!state || state.axis !== 'x') {
+      setIsSwiping(false);
+      setSwipeOffsetPx(0);
+      return;
+    }
+
+    const elapsed = Date.now() - state.startTime;
+    const threshold = elapsed < 240 ? 32 : 60;
+    if (state.lastOffset < -threshold && mobileScreen === 0) {
+      setActiveScreen(1);
+    } else if (state.lastOffset > threshold && mobileScreen === 1) {
+      setActiveScreen(0);
+    }
+    setIsSwiping(false);
+    setSwipeOffsetPx(0);
+  };
 
   const plan = useMemo(() => generateWorkoutPlan(profile, lang), [profile, lang]);
   const multiDaySchedule = useMemo(
@@ -503,16 +585,8 @@ export default function App() {
               </div>
             </nav>
 
-            {/* Zone 3: Single Primary CTA */}
+            {/* Zone 3: Single Primary CTA + Mobile Hamburger Menu */}
             <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={openSiteSurface}
-                aria-label="Website"
-                className="sm:hidden h-8 w-8 rounded-lg border border-black/10 dark:border-white/10 text-[#4C5347] dark:text-[#A5ACA0] flex items-center justify-center cursor-pointer"
-              >
-                <Globe className="w-4 h-4" />
-              </button>
               <button
                 type="button"
                 onClick={() => setActiveModal('access')}
@@ -520,10 +594,19 @@ export default function App() {
               >
                 {ctaLabel}
               </button>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="Menu"
+                aria-expanded={mobileMenuOpen}
+                className="sm:hidden h-8 w-8 rounded-lg border border-black/10 dark:border-white/10 bg-black/[0.04] dark:bg-white/[0.06] text-[#141712] dark:text-[#F3F4F0] flex items-center justify-center cursor-pointer"
+              >
+                <Menu className="w-4.5 h-4.5" />
+              </button>
             </div>
           </header>
 
-          {/* Main Stage: Full-bleed App on Mobile/APK, Tactical Workbench on Tablet/Desktop */}
+          {/* Main Stage: Swipeable 2-Screen App on Mobile/APK, Tactical Workbench on Tablet/Desktop */}
           <main className="relative flex-1 min-h-0 overflow-hidden flex items-center justify-center p-0 sm:p-5">
             <img
               src={ASSETS.workbenchBg}
@@ -546,6 +629,32 @@ export default function App() {
               </div>
             )}
 
+            {/* Mobile (< sm): Smooth Horizontal Touch-Swipe between Daily Plan & My Life */}
+            <div
+              className="sm:hidden relative z-10 w-full h-full min-h-0 overflow-hidden touch-pan-y"
+              onTouchStart={handleStageTouchStart}
+              onTouchMove={handleStageTouchMove}
+              onTouchEnd={handleStageTouchEnd}
+              onTouchCancel={handleStageTouchEnd}
+            >
+              <div
+                className={`flex w-full h-full min-h-0 ${
+                  isSwiping ? '' : 'transition-transform duration-250 ease-out'
+                }`}
+                style={{
+                  transform: `translate3d(calc(-${mobileScreen * 100}% + ${swipeOffsetPx}px), 0, 0)`,
+                }}
+              >
+                <div className="w-full h-full shrink-0 min-h-0 flex">
+                  {renderScreen(0)}
+                </div>
+                <div className="w-full h-full shrink-0 min-h-0 flex">
+                  {renderScreen(1)}
+                </div>
+              </div>
+            </div>
+
+            {/* Tablet & Desktop (>= sm): Flatlay 3-Phone Showcase or Focus Mode */}
             {viewMode === 'flatlay' ? (
               <>
                 <div className="relative z-10 hidden xl:grid xl:grid-cols-3 gap-6 w-full max-w-[1120px] h-full items-center justify-items-center">
@@ -554,43 +663,127 @@ export default function App() {
                   {renderScreen(2)}
                 </div>
 
-                <div className="relative z-10 flex xl:hidden w-full h-full min-h-0 items-center justify-center">
+                <div className="relative z-10 hidden sm:flex xl:hidden w-full h-full min-h-0 items-center justify-center">
                   {renderScreen(activeScreen)}
                 </div>
               </>
             ) : (
-              <div className="relative z-10 flex w-full h-full min-h-0 items-center justify-center">
+              <div className="relative z-10 hidden sm:flex w-full h-full min-h-0 items-center justify-center">
                 {renderScreen(activeScreen)}
               </div>
             )}
           </main>
 
-          {/* Native Mobile Bottom Navigation Bar (Visible on Mobile & APK) */}
+          {/* Native Mobile Bottom Navigation Bar (2 Swipeable Screens: Daily Plan <-> My Life) */}
           <nav
             aria-label="Mobile navigation"
             className="sm:hidden shrink-0 z-20 border-t border-black/10 dark:border-white/[0.08] bg-[#F5F6F2] dark:bg-[#0E100D] px-3 py-1.5"
           >
-            <div className="grid grid-cols-3 gap-1.5">
-              {t.topBar.screenTabs.map((label, idx) => {
-                const screenIdx = idx as 0 | 1 | 2;
-                const active = activeScreen === screenIdx;
+            <div className="grid grid-cols-2 gap-2">
+              {t.topBar.screenTabs.slice(0, 2).map((label, idx) => {
+                const screenIdx = idx as 0 | 1;
+                const active = mobileScreen === screenIdx;
                 return (
                   <button
                     key={label}
                     type="button"
                     onClick={() => setActiveScreen(screenIdx)}
-                    className={`h-10 rounded-lg text-xs font-bold tracking-wide transition-colors cursor-pointer ${
+                    className={`h-10 rounded-lg text-xs font-bold tracking-wide transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
                       active
                         ? 'bg-[#4A5D3F] text-white'
                         : 'bg-black/[0.04] dark:bg-white/[0.05] text-[#4C5347] dark:text-[#A5ACA0]'
                     }`}
                   >
-                    {label}
+                    <span>{label}</span>
                   </button>
                 );
               })}
             </div>
           </nav>
+
+          {/* Mobile Hamburger Menu Slide-Over Drawer */}
+          {mobileMenuOpen && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={t.screen3.title}
+              className="sm:hidden fixed inset-0 z-40 flex justify-end bg-black/60 backdrop-blur-[2px]"
+              onMouseDown={(e) => {
+                if (e.target === e.currentTarget) setMobileMenuOpen(false);
+              }}
+              onTouchStart={(e) => {
+                if (e.touches.length === 1) {
+                  drawerSwipeStartX.current = e.touches[0].clientX;
+                }
+              }}
+              onTouchEnd={(e) => {
+                if (drawerSwipeStartX.current !== null && e.changedTouches.length === 1) {
+                  const dx = e.changedTouches[0].clientX - drawerSwipeStartX.current;
+                  if (dx > 60) setMobileMenuOpen(false);
+                }
+                drawerSwipeStartX.current = null;
+              }}
+            >
+              <div className="safe-pad w-[min(90vw,360px)] h-full bg-[#F5F6F2] dark:bg-[#10120F] border-l border-black/10 dark:border-white/10 shadow-2xl flex flex-col overflow-hidden">
+                <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-black/10 dark:border-white/[0.08] shrink-0">
+                  <span className="font-display text-lg font-bold tracking-wider">
+                    {t.screen3.title}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setMobileMenuOpen(false)}
+                    aria-label={t.modals.close}
+                    className="h-8 w-8 rounded-lg bg-black/5 dark:bg-white/[0.08] flex items-center justify-center cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="flex-1 min-h-0 overflow-y-auto pt-1">
+                  <MenuBlocksScreen
+                    lang={lang}
+                    theme={theme}
+                    accessStatus={accessStatus}
+                    notifications={notifications}
+                    onOpenPros={() => {
+                      setMobileMenuOpen(false);
+                      setActiveModal('pros');
+                    }}
+                    onOpenGear={() => {
+                      setMobileMenuOpen(false);
+                      setActiveModal('gear');
+                    }}
+                    onOpenAllDemos={() => {
+                      setMobileMenuOpen(false);
+                      setDemoState({ source: 'library', index: 0 });
+                    }}
+                    onOpenAccess={() => {
+                      setMobileMenuOpen(false);
+                      setActiveModal('access');
+                    }}
+                    onOpenOptions={() => {
+                      setMobileMenuOpen(false);
+                      setActiveModal('options');
+                    }}
+                  />
+                </div>
+
+                <div className="px-3.5 py-2 border-t border-black/10 dark:border-white/[0.08] shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      openSiteSurface();
+                    }}
+                    className="w-full h-9 rounded-lg border border-black/10 dark:border-white/10 bg-black/[0.03] dark:bg-white/[0.04] text-xs font-semibold text-[#4C5347] dark:text-[#A5ACA0] flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Globe className="w-3.5 h-3.5" />
+                    <span>Website</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
