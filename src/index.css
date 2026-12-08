@@ -33,6 +33,15 @@
   }
 }
 
+/* Keep content clear of the status bar, the notch and the gesture bar: the APK draws edge to edge
+   (target SDK 36) and Capacitor's SystemBars gives the insets as env(); 0 in a normal browser. */
+@utility safe-pad {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+}
+
 /* Custom Tactical Range Slider */
 input[type="range"].tactical-slider {
   -webkit-appearance: none;

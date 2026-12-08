@@ -17,6 +17,9 @@ The in-app working title is still "Combat Calisthenics" (`index.html`, `src/data
   Android template** (a "Hello Android" Compose stub with Firebase). The pipeline does not build it;
   leave it alone so AI Studio keeps working, and never put the app's code there.
 - `tests/smoke.mjs` is the Playwright smoke test of `dist/`.
+- Phones: below Tailwind's `sm` (640 px) the app is full screen (`max-sm:` classes in
+  `src/components/PhoneFrame.tsx` and the header in `src/App.tsx`); from `sm` up it is the phone
+  mock-up showcase. `safe-pad` (`src/index.css`) keeps content clear of the system bars in the APK.
 - `.github/workflows/ci.yml` is the whole pipeline; `docs/how-to/release.md` explains it.
 - Roadmap: `docs/reference/roadmap.yml` (shown on westerweel.work/nu/; mark an item done only with
   evidence, in the same PR).
@@ -49,7 +52,8 @@ The APK needs JDK 21 and the Android SDK; CI has both, the agent host does not.
   proxy that holds the key, never from the client (issue labelled `waiting-on-mark`).
 - **Privacy.** Adults, fitness data stays on the device (`localStorage`). No analytics, tracking or
   ad SDKs, no Firebase in the shipped app, no third-party requests: the fonts are bundled
-  (`@fontsource/*`, imported in `src/main.tsx`). The smoke test fails on any request outside the app.
+  (`@fontsource/*`, imported in `src/main.tsx`). The smoke test fails on any request outside the app. If an AI Studio push brings the Google Fonts
+  `<link>` back into `index.html`, the build drops it (`strip-google-fonts` in `vite.config.ts`).
   The APK asks for INTERNET only (CI checks the permissions) and has `allowBackup="false"`.
 - **GoFundMe only on Instagram,** never in the app; the only payment in the app is the €1 unlock.
 - **No store submission** without Mark asking for it. Sideloaded APKs and the demo site only.
