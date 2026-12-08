@@ -1,0 +1,28 @@
+# Roadmap, as data, for the overview at westerweel.work/nu/ (ratatoskr's status_site.py reads it).
+# Drafted 2026-12-08 by the coding session from Mark's mail of 8 Dec 2026 ("Nieuwe app ... zelfde
+# bouwstraat als Nines en/of Bazibo ... een .apk ... per mobiel testen en demo'en"). An item is
+# "done" only with evidence (a PR, issue or doc); everything else is "open".
+# Schema: project, goal, current (a phase id), phases [id, name, summary], and done_means for the
+# current phase [item, status done|open, evidence].
+# Optional `nl:` (goal, phase, next): the Dutch text for westerweel.work/nu/,
+# written in the first person, without issue numbers, names or client names.
+project: attago
+goal: "A calisthenics app for adults who want to get in shape: a daily bodyweight plan, exercises shown by an animated figure, a guided workout, built in the open."
+current: demo
+phases:
+  - {id: prototype, name: "AI Studio prototype", summary: "the app as Gemini/AI Studio generated it: plan, exercise animator, workout timer, Dutch and English"}
+  - {id: demo, name: "Installable demo", summary: "an APK on every phone and a web demo for the Instagram launch, from a pipeline like Nines and Bazibo"}
+  - {id: app, name: "A real app", summary: "full-screen on phones, the plan and progress kept, decisions on AI features and the store"}
+done_means:
+  - {item: "CI on every PR: typecheck, build, a check that no API key ships, the Playwright smoke test, the APK", status: open, evidence: ""}
+  - {item: "Every merge to main publishes the web demo at attago.pages.dev (noindex) and a signed APK at a stable link", status: open, evidence: ""}
+  - {item: "A preview of every PR on Cloudflare Pages, linked in the PR with its APK", status: open, evidence: ""}
+  - {item: "AGENTS.md and docs/how-to/release.md: commands, rules, install, rollback, signing", status: open, evidence: ""}
+  - {item: "The app full-screen on a phone (no mock phone frame inside the real one, no overflowing header)", status: open, evidence: ""}
+  - {item: "Mark installed the APK on his phone and demoed it for the Instagram post of 9 Dec 2026", status: open, evidence: ""}
+nl:
+  goal: "Een calisthenics-app voor volwassenen die fit willen worden: elke dag een plan met eigen lichaamsgewicht, oefeningen voorgedaan door een bewegend poppetje, een begeleide training, open gebouwd."
+  phase: "Een installeerbare demo"
+  next:
+    - "Een APK die elke telefoon kan installeren en een webdemo voor de lancering op Instagram"
+    - "De app schermvullend op een telefoon"

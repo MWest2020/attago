@@ -1,0 +1,293 @@
+# The Attago pipeline (docs/how-to/release.md). On every PR and every push to main:
+#   web      typecheck, build dist/, check that no API key ships, the Playwright smoke test
+#   android  the APK from the same dist/ (Capacitor, android/), signed with the Attago key
+# On a PR also:
+#   preview  dist/ on Cloudflare Pages at <branch>.attago.pages.dev, linked in one PR comment
+# On a push to main also:
+#   publish  dist/ to https://attago.pages.dev and the APK to a GitHub Release, so that
+#            https://github.com/MWest2020/attago/releases/latest/download/attago.apk is always
+#            the newest build. No store upload: a store release needs Mark's word.
+# Without the Cloudflare secrets the Pages steps skip; without the signing secrets (PRs from
+# forks) the APK is a debug build.
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}  # never cut a main publish short
+env:
+  BUN_VERSION: 1.4.5
+  NODE_VERSION: 22
+
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      # bun.lock is the lockfile AI Studio keeps too; a dependency added without it fails here
+      - run: bun install --frozen-lockfile
+      - name: Typecheck
+        run: bun run lint
+      - name: Build
+        run: bun run build
+      # The web build and the APK are public: a key in them is a key for everyone (AGENTS.md, Secrets).
+      # Gemini/Google keys start with AIza; any GEMINI_API_KEY value baked in is refused too.
+      - name: No API key in what ships
+        run: |
+          if grep -rEl 'AIza[0-9A-Za-z_-]{35}|GEMINI_API_KEY' dist; then
+            echo "::error::dist/ contains an API key or GEMINI_API_KEY (files above). Keys belong on a server, never in the web build or the APK (AGENTS.md, Secrets)."
+            exit 1
+          fi
+      - name: Smoke test (Playwright, headless Chromium)
+        run: |
+          bunx playwright install --with-deps --only-shell chromium
+          bun run smoke
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: smoke-screenshots
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+
+  android:
+    needs: web
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      HAVE_KEY: ${{ secrets.ATTAGO_KEYSTORE_B64 != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: bun install --frozen-lockfile
+      # exactly the dist/ the web job tested and the site gets
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - name: Copy the web build into the Android project
+        run: bunx cap sync android
+      - name: Build the signed release APK
+        if: env.HAVE_KEY == 'true'
+        working-directory: android
+        env:
+          KEYSTORE_B64: ${{ secrets.ATTAGO_KEYSTORE_B64 }}
+          ATTAGO_KEYSTORE_PASSWORD: ${{ secrets.ATTAGO_KEYSTORE_PASSWORD }}
+          ATTAGO_KEY_ALIAS: ${{ secrets.ATTAGO_KEY_ALIAS }}
+          ATTAGO_KEY_PASSWORD: ${{ secrets.ATTAGO_KEY_PASSWORD }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          export ATTAGO_KEYSTORE="$RUNNER_TEMP/attago-release.jks"
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$ATTAGO_KEYSTORE"
+          JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --no-daemon --console=plain -PattagoVersionCode="$RUN_NUMBER" assembleRelease
+          rm -f "$ATTAGO_KEYSTORE"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/attago.apk"
+      - name: Build a debug APK (no signing key here)
+        if: env.HAVE_KEY != 'true'
+        working-directory: android
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          echo "::notice::No ATTAGO_KEYSTORE_B64 secret: a debug APK, signed with this runner's throwaway key"
+          JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --no-daemon --console=plain -PattagoVersionCode="$RUN_NUMBER" assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/attago.apk"
+      # What was built: the package name, the target SDK, a valid signature, and the only permission
+      # INTERNET (no location, camera, contacts or anything a tracking SDK would add).
+      - name: Check the APK
+        run: |
+          bt="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)"
+          apk="$RUNNER_TEMP/attago.apk"
+          "$bt/aapt2" dump badging "$apk" | tee badging.txt | grep -E "^package|targetSdkVersion|uses-permission|application-label:"
+          grep -q "^package: name='work.westerweel.attago'" badging.txt || { echo "::error::wrong package name"; exit 1; }
+          grep -q "^targetSdkVersion:'36'" badging.txt || { echo "::error::target SDK is not 36"; exit 1; }
+          if grep "^uses-permission" badging.txt | grep -v -e "name='android.permission.INTERNET'" -e "name='work.westerweel.attago.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'"; then
+            echo "::error::the APK asks for a permission other than INTERNET (above)"; exit 1
+          fi
+          "$bt/apksigner" verify --print-certs "$apk" | grep -E "Signer #1 certificate (DN|SHA-256)"
+          ls -l "$apk"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: attago-apk
+          path: ${{ runner.temp }}/attago.apk
+          if-no-files-found: error
+          retention-days: 30
+
+  preview:
+    # a preview of this PR on Cloudflare Pages, linked in one PR comment that each push updates.
+    # Not for PRs from forks (no secrets there), and skipped without the Cloudflare secrets.
+    needs: [web, android]
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      HAVE_CF: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+    steps:
+      - if: env.HAVE_CF != 'true'
+        run: echo "::notice::No CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID secrets, so no preview"
+      - if: env.HAVE_CF == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - if: env.HAVE_CF == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - if: env.HAVE_CF == 'true'
+        id: deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          BRANCH: ${{ github.head_ref }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          TITLE: ${{ github.event.pull_request.title }}
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler.ndjson
+        run: |
+          # never the production branch name: a PR from a branch called main would overwrite the site
+          if [ "$BRANCH" = "main" ]; then echo "::warning::branch main: no preview"; exit 0; fi
+          npx --yes wrangler@4.162.0 pages deploy dist --project-name attago \
+            --branch "$BRANCH" --commit-hash "$SHA" --commit-message "$TITLE" --commit-dirty=true
+          line=$(grep '"pages-deploy-detailed"' "$WRANGLER_OUTPUT_FILE_PATH" | tail -1)
+          echo "url=$(echo "$line" | jq -r '.url')" >> "$GITHUB_OUTPUT"
+          echo "alias=$(echo "$line" | jq -r '.alias // .url')" >> "$GITHUB_OUTPUT"
+      - if: env.HAVE_CF == 'true' && steps.deploy.outputs.url != ''
+        name: link the preview in the PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          URL: ${{ steps.deploy.outputs.url }}
+          ALIAS: ${{ steps.deploy.outputs.alias }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          marker='<!-- attago-preview -->'
+          body="$marker
+          **Preview of this PR** (commit ${SHA:0:7}): $ALIAS
+
+          This commit only: $URL
+
+          The APK of this commit is the artifact \`attago-apk\` of the run: $RUN_URL
+          (a zip with attago.apk inside; it installs over the APK from main).
+
+          A merge to main publishes https://attago.pages.dev and the APK at
+          https://github.com/MWest2020/attago/releases/latest/download/attago.apk (docs/how-to/release.md)."
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | contains(\"$marker\"))) | .id" | head -1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" > /dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="$body" > /dev/null
+          fi
+          echo "Preview: $ALIAS" >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    # every push to main, once web and android pass: the site and the APK, then a check of both
+    needs: [web, android]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: publish
+      cancel-in-progress: false
+    permissions:
+      contents: write  # the GitHub Release with the APK
+    env:
+      HAVE_CF: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: attago-apk
+          path: apk
+      - name: The site to https://attago.pages.dev
+        if: env.HAVE_CF == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx --yes wrangler@4.162.0 pages deploy dist --project-name attago \
+            --branch main --commit-hash "$GITHUB_SHA" --commit-message "main $GITHUB_SHA" --commit-dirty=true
+      - name: The APK to a GitHub Release (the newest is "latest")
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          tag="build-$RUN_NUMBER"
+          notes="Attago $version, build $RUN_NUMBER, from commit $GITHUB_SHA.
+
+          Install on Android: open this link on the phone, download, allow installing from this
+          source when asked (docs/how-to/release.md):
+          https://github.com/MWest2020/attago/releases/latest/download/attago.apk
+
+          Web demo: https://attago.pages.dev"
+          gh release create "$tag" apk/attago.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Attago $version (build $RUN_NUMBER)" --notes "$notes" --latest
+          # keep the newest 15 builds (older APKs stay installable for a rollback, docs/how-to/release.md)
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName,createdAt \
+            --jq '[.[] | select(.tagName | startswith("build-"))] | sort_by(.createdAt) | reverse | .[15:] | .[].tagName' |
+            while read -r old; do gh release delete "$old" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag; done
+      - name: Check what is live
+        env:
+          WANT_SITE: ${{ env.HAVE_CF }}
+        run: |
+          sleep 10
+          apk_url=https://github.com/MWest2020/attago/releases/latest/download/attago.apk
+          code=$(curl -sL -o /tmp/latest.apk -w '%{http_code}' "$apk_url")
+          [ "$code" = 200 ] || { echo "::error::$apk_url answers $code"; exit 1; }
+          cmp -s /tmp/latest.apk apk/attago.apk || { echo "::error::$apk_url is not this build's APK"; exit 1; }
+          if [ "$WANT_SITE" = true ]; then
+            for i in 1 2 3 4 5 6; do
+              html=$(curl -s https://attago.pages.dev/)
+              js=$(grep -o 'assets/index-[^"]*\.js' dist/index.html | head -1)
+              echo "$html" | grep -q "$js" && break
+              sleep 10
+            done
+            echo "$html" | grep -q "$js" || { echo "::error::https://attago.pages.dev does not serve this build ($js)"; exit 1; }
+            curl -sI https://attago.pages.dev/ | grep -qi '^x-robots-tag: noindex' || { echo "::error::no noindex header"; exit 1; }
+          fi
+          {
+            echo "### Live"
+            echo "- Web demo: https://attago.pages.dev"
+            echo "- APK: $apk_url"
+          } >> "$GITHUB_STEP_SUMMARY"

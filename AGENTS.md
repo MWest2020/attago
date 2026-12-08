@@ -1,0 +1,62 @@
+# AGENTS.md
+
+**What this is:** Attago ("need to get in shape?"), a calisthenics app for adults: a daily
+bodyweight plan, exercises shown by an animated figure, a guided workout timer. Mark builds it in
+the open; it started in Google AI Studio (Gemini), and AI Studio may keep pushing to this repo.
+The in-app working title is still "Combat Calisthenics" (`index.html`, `src/data/translations.ts`).
+
+## Layout
+
+- `src/` is the app: React 19 + TypeScript + Tailwind 4, built by Vite into `dist/`.
+  `src/App.tsx` (state, layout), `src/components/` (screens, modals, the exercise animator),
+  `src/config/workoutProgram.ts` (the plan), `src/data/translations.ts` (Dutch and English text).
+  Images in `src/assets/images/` are copied unbundled into `dist/src/assets/` (`vite.config.ts`).
+- `android/` is the Android app that ships: Capacitor 8 wrapping `dist/` (`capacitor.config.ts`,
+  app id `work.westerweel.attago`, name Attago). `bun run android` builds and copies the web app in.
+- `app/`, `build.gradle.kts`, `settings.gradle.kts`, `gradle/` at the root are **AI Studio's own
+  Android template** (a "Hello Android" Compose stub with Firebase). The pipeline does not build it;
+  leave it alone so AI Studio keeps working, and never put the app's code there.
+- `tests/smoke.mjs` is the Playwright smoke test of `dist/`.
+- `.github/workflows/ci.yml` is the whole pipeline; `docs/how-to/release.md` explains it.
+- Roadmap: `docs/reference/roadmap.yml` (shown on westerweel.work/nu/; mark an item done only with
+  evidence, in the same PR).
+
+## Commands
+
+Package manager is **bun** (`bun.lock` is the lockfile AI Studio keeps too; CI runs
+`bun install --frozen-lockfile`, so add dependencies with `bun add`, never npm). On a host without
+bun: `npx --yes bun@1.4.5 <args>`.
+
+```
+bun install
+bun run dev        # http://localhost:3000
+bun run lint       # tsc --noEmit (the typecheck)
+bun run build      # dist/
+bun run smoke      # Playwright smoke test of dist/ (build first)
+bun run android    # build + copy into android/; then: cd android && ./gradlew assembleDebug
+```
+
+The smoke test starts one headless Chromium with a capped JS heap. On the shared agent host, run
+it in a memory-capped scope (`systemd-run --user --scope -p MemoryMax=1500M bun run smoke`), one
+browser at a time. Capacitor 8's CLI needs Node 22 (`npx -p node@22 node node_modules/@capacitor/cli/bin/capacitor sync android`).
+The APK needs JDK 21 and the Android SDK; CI has both, the agent host does not.
+
+## Rules
+
+- **Secrets.** Nothing secret ships: the web build and the APK are public. No API key in `src/`,
+  `.env` values are never baked in (no `define`/`import.meta.env` with a key). CI fails on a
+  Google/Gemini key pattern in `dist/`. A future AI feature calls Gemini through a small server
+  proxy that holds the key, never from the client (issue labelled `waiting-on-mark`).
+- **Privacy.** Adults, fitness data stays on the device (`localStorage`). No analytics, tracking or
+  ad SDKs, no Firebase in the shipped app, no third-party requests: the fonts are bundled
+  (`@fontsource/*`, imported in `src/main.tsx`). The smoke test fails on any request outside the app.
+  The APK asks for INTERNET only (CI checks the permissions) and has `allowBackup="false"`.
+- **GoFundMe only on Instagram,** never in the app; the only payment in the app is the €1 unlock.
+- **No store submission** without Mark asking for it. Sideloaded APKs and the demo site only.
+- **Public sites:** only `attago.pages.dev` (and its PR previews), `noindex` via `public/_headers`.
+  No custom domain or other public site without Mark's explicit "mag openbaar".
+- **Signing:** the release key lives outside the repo (`~/.config/attago/` on the agent host) and in
+  the repo secrets `ATTAGO_KEYSTORE_B64`, `ATTAGO_KEYSTORE_PASSWORD`, `ATTAGO_KEY_ALIAS`,
+  `ATTAGO_KEY_PASSWORD`. Never commit a `.jks`/`.keystore` (`.gitignore` refuses them). Losing the
+  key means every phone has to uninstall once before the next APK installs.
+- Work in a branch and a PR; CI must be green; squash-merge.

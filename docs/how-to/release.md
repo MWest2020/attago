@@ -1,0 +1,76 @@
+# How to release Attago
+
+There is no release step to run by hand: **every merge to main publishes** the web demo and a new
+APK, once the tests pass. Store releases (Google Play) are not part of this and need Mark's word.
+
+## What the pipeline does (`.github/workflows/ci.yml`)
+
+On every PR and every push to main:
+
+1. **web**: `bun install --frozen-lockfile`, the typecheck (`bun run lint`), the build (`dist/`),
+   a check that no API key is in `dist/`, and the Playwright smoke test (`tests/smoke.mjs`: the app
+   loads on a Pixel 7 and a desktop, the screens open, an exercise and the workout start; any script
+   error or request outside the app fails it). Screenshots: the run's artifact `smoke-screenshots`.
+2. **android**: the same `dist/` copied into `android/` (`cap sync`), then `assembleRelease` signed
+   with the Attago key (a debug build when the signing secrets are missing, as in PRs from forks).
+   CI checks the package name, target SDK 36, the signature and that INTERNET is the only permission.
+   The APK is the run's artifact `attago-apk`.
+
+On a PR also:
+
+3. **preview**: `dist/` to Cloudflare Pages at `https://<branch>.attago.pages.dev`, linked in a PR
+   comment together with the run that holds the PR's APK.
+
+On a push to main also:
+
+4. **publish**: `dist/` to **https://attago.pages.dev**, and the APK to a GitHub Release
+   `build-<run number>`, marked latest. Then it checks that both links serve this build and that
+   the site sends `X-Robots-Tag: noindex`. The newest 15 build releases are kept.
+
+## The links
+
+- Web demo: `https://attago.pages.dev` (any phone or desktop browser; not indexed).
+- Newest APK, always: `https://github.com/MWest2020/attago/releases/latest/download/attago.apk`
+- All builds: `https://github.com/MWest2020/attago/releases`
+
+## Install the APK on an Android phone
+
+1. Open the APK link above on the phone (or scan a QR code of it) and download `attago.apk`.
+2. Open the download. Android asks to allow installing apps from this source (the browser or the
+   Files app): allow it, go back, tap **Install**.
+3. Play Protect may warn about an unknown developer: tap **More details** → **Install anyway**.
+4. A newer build installs over the old one the same way; progress stays (same key, higher version
+   code: the CI run number).
+
+## Roll back
+
+- **Web:** Cloudflare dashboard → Workers & Pages → attago → Deployments → an earlier production
+  deployment → **Rollback to this deployment** (instant, no CI). Or revert the commit on main.
+- **APK:** install an older `attago.apk` from the releases page. Android refuses a lower version
+  code over a newer one, so uninstall first (that clears the app's data on the phone), or revert
+  on main and let CI build a new, higher build.
+
+## Signing
+
+The release keystore was generated on 8 Dec 2026 and lives at `~/.config/attago/attago-release.jks`
+on the agent host (passwords in `~/.config/attago/keystore.env`, alias `attago`, valid 10 000 days),
+and in the repo secrets `ATTAGO_KEYSTORE_B64` (the file, base64), `ATTAGO_KEYSTORE_PASSWORD`,
+`ATTAGO_KEY_ALIAS` and `ATTAGO_KEY_PASSWORD`. Certificate SHA-256:
+`18:EA:DC:B9:D9:F1:81:5D:AC:87:A3:F3:4F:0A:32:DF:80:E8:D3:3B:56:A2:EF:49:57:24:F5:F2:D9:CB:FE:3D`.
+
+`android/app/build.gradle` signs only when all four `ATTAGO_*` variables are set (a partial set
+stops the build). To sign by hand:
+
+```
+set -a; . ~/.config/attago/keystore.env; set +a
+export ATTAGO_KEYSTORE=~/.config/attago/attago-release.jks
+bun run android && cd android && ./gradlew assembleRelease -PattagoVersionCode=<higher than the last>
+```
+
+For Google Play this key would be the upload key (Play App Signing); that step waits on Mark.
+
+## Cloudflare
+
+Pages project `attago` (production branch `main`) in Mark's account; the repo secrets
+`CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` deploy to it. Without them the Pages steps skip
+and the APK still builds.

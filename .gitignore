@@ -16,3 +16,13 @@
 local.properties
 .env
 debug.keystore
+
+# web build and dependencies
+node_modules/
+dist/
+test-results/
+
+# signing material never enters the repo (docs/how-to/release.md, Signing)
+*.jks
+*.keystore
+keystore.properties
