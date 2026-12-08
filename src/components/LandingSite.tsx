@@ -490,8 +490,8 @@ export function LandingSite({
               className="h-11 px-5 rounded-lg bg-white/85 dark:bg-[#10130E] border border-black/15 dark:border-white/15 text-xs font-semibold cursor-pointer hover:border-[#EA580C]/60 transition-colors"
             >
               {isNl
-                ? 'Geef beta-feedback voor Instagram & GoFundMe'
-                : 'Share beta feedback for Instagram & GoFundMe'}
+                ? 'Geef beta-feedback'
+                : 'Share beta feedback'}
             </button>
           </div>
         </div>
