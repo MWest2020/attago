@@ -12,6 +12,10 @@ const config = {
     allowMixedContent: false,
     webContentsDebuggingEnabled: false,
   },
+  plugins: {
+    // light status and navigation bar icons over the app's dark background
+    SystemBars: { style: 'DARK' },
+  },
 };
 
 export default config;

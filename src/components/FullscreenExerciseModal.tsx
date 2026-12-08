@@ -84,7 +84,7 @@ export function FullscreenDemoModal({
       role="dialog"
       aria-modal="true"
       aria-label={item.title}
-      className="fixed inset-0 z-50 h-dvh w-screen overflow-hidden flex flex-col bg-[#F4F5F0] dark:bg-[#0B0D0A] text-[#141712] dark:text-[#F3F4F0]"
+      className="safe-pad fixed inset-0 z-50 h-dvh w-screen overflow-hidden flex flex-col bg-[#F4F5F0] dark:bg-[#0B0D0A] text-[#141712] dark:text-[#F3F4F0]"
     >
       {/* Top Bar */}
       <div className="flex items-center justify-between gap-4 px-4 sm:px-8 py-3 border-b border-black/10 dark:border-white/[0.08] shrink-0">
@@ -301,7 +301,7 @@ export function FullscreenWorkoutModal({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 h-dvh w-screen overflow-hidden flex flex-col bg-[#F4F5F0] dark:bg-[#0B0D0A] text-[#141712] dark:text-[#F3F4F0]"
+      className="safe-pad fixed inset-0 z-50 h-dvh w-screen overflow-hidden flex flex-col bg-[#F4F5F0] dark:bg-[#0B0D0A] text-[#141712] dark:text-[#F3F4F0]"
     >
       {/* Top Bar */}
       <div className="flex items-center justify-between gap-4 px-4 sm:px-8 py-3 border-b border-black/10 dark:border-white/[0.08] shrink-0">

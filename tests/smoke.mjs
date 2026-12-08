@@ -36,8 +36,9 @@ await mkdir(OUT, { recursive: true });
 // one browser at a time, with a capped JS heap (the agent host and CI runners are small)
 const browser = await chromium.launch({ args: ['--js-flags=--max-old-space-size=512'] });
 const failures = [];
+const warned = new Set();
 
-async function run(name, contextOptions, { interact = true } = {}) {
+async function run(name, contextOptions, { phone = false } = {}) {
   const context = await browser.newContext({ ...contextOptions, locale: 'en-US' });
   const page = await context.newPage();
   const problems = [];
@@ -45,9 +46,15 @@ async function run(name, contextOptions, { interact = true } = {}) {
   page.on('console', (m) => { if (m.type() === 'error') problems.push(`console error: ${m.text()}`); });
   page.on('request', (r) => {
     const url = r.url();
-    if (!url.startsWith(origin) && !url.startsWith('data:') && !url.startsWith('blob:')) {
-      problems.push(`request outside the app: ${url}`);
+    if (url.startsWith(origin) || url.startsWith('data:') || url.startsWith('blob:')) return;
+    // AI Studio's template loads Google Fonts; if a push from AI Studio brings that back, warn
+    // (the fonts are bundled, src/main.tsx) instead of blocking the demo and the APK
+    if (/^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(url)) {
+      if (!warned.has(url)) console.log(`::warning::request to Google Fonts (${url}): the fonts are bundled, drop the <link> from index.html (AGENTS.md, Privacy)`);
+      warned.add(url);
+      return;
     }
+    problems.push(`request outside the app: ${url}`);
   });
   page.on('requestfailed', (r) => problems.push(`failed request: ${r.url()}`));
   page.on('response', (r) => { if (r.status() >= 400) problems.push(`HTTP ${r.status()}: ${r.url()}`); });
@@ -67,26 +74,54 @@ async function run(name, contextOptions, { interact = true } = {}) {
     await page.getByRole('button', { name: /start workout/i }).first().waitFor({ timeout: 15000 });
     await page.screenshot({ path: `${OUT}/${name}-1-plan.png` });
   });
-  if (!interact) {
-    await context.close();
-    if (problems.length) failures.push(...problems.map((p) => `${name}: ${p}`));
-    return;
+  if (phone) {
+    // a real phone shows the app itself, full screen: nothing wider than the screen, no mock phone
+    // frame inside it, and every screen tab visible and not covered by another element
+    await step('full screen, nothing wider than the phone', async () => {
+      const { scrollWidth, innerWidth, frames } = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+        frames: [...document.querySelectorAll('[class*="rounded-[36px]"]')].map((el) => {
+          const r = el.getBoundingClientRect();
+          return { width: r.width, radius: getComputedStyle(el).borderRadius };
+        }),
+      }));
+      if (scrollWidth > innerWidth) throw new Error(`page is ${scrollWidth}px wide on a ${innerWidth}px screen`);
+      for (const f of frames) {
+        if (f.width === 0) continue; // a screen that is not shown
+        if (f.radius !== '0px' || f.width < innerWidth - 1) throw new Error(`a mock phone frame shows (${JSON.stringify(f)})`);
+      }
+    });
+    await step('the screen tabs are visible and on top', async () => {
+      for (const tab of ['1. Daily Plan', '2. My Life', '3. Menu']) {
+        const box = await page.getByRole('button', { name: tab, exact: true }).boundingBox();
+        if (!box) throw new Error(`tab "${tab}" is not shown`);
+        const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.textContent ?? '', [box.x + box.width / 2, box.y + box.height / 2]);
+        if (!hit.includes(tab)) throw new Error(`tab "${tab}" is covered by "${hit.slice(0, 40)}"`);
+      }
+    });
   }
   for (const [i, tab] of ['2. My Life', '3. Menu', '1. Daily Plan'].entries()) {
     await step(`screen tab "${tab}"`, async () => {
       const button = page.getByRole('button', { name: tab, exact: true });
-      if (await button.isVisible()) await button.click();
+      // on a wide desktop all three screens show side by side and the tabs are hidden
+      if (phone || (await button.isVisible())) await button.click({ timeout: 5000 });
       await page.waitForTimeout(300);
       await page.screenshot({ path: `${OUT}/${name}-${i + 2}-tab.png` });
     });
   }
   await step('an exercise opens full screen and closes', async () => {
-    await page.getByRole('button', { name: /Hip & Back Mobility/ }).first().click();
+    // the expand button of the first exercise (the row's first button is its checkbox)
+    await page.getByRole('button', { name: 'Tap any exercise for full-screen demo', exact: true }).first().click();
+    const overlay = page.getByRole('dialog').first();
+    await overlay.waitFor({ state: 'visible', timeout: 5000 });
+    await page.screenshot({ path: `${OUT}/${name}-4-exercise.png` });
     await page.keyboard.press('Escape');
+    await overlay.waitFor({ state: 'detached', timeout: 5000 });
   });
   await step('the workout starts', async () => {
     await page.getByRole('button', { name: /START WORKOUT/i }).first().click();
-    await page.waitForTimeout(500);
+    await page.getByRole('dialog').first().waitFor({ state: 'visible', timeout: 5000 });
     await page.screenshot({ path: `${OUT}/${name}-5-workout.png` });
   });
 
@@ -95,9 +130,8 @@ async function run(name, contextOptions, { interact = true } = {}) {
 }
 
 try {
-  // on a phone only the load for now: the header overflows at phone width (the tabs sit under the
-  // trial button), so the clicks wait for the mobile layout fix
-  await run('phone', devices['Pixel 7'], { interact: false });
+  await run('phone', devices['Pixel 7'], { phone: true });
+  await run('small-phone', { ...devices['Galaxy S9+'], viewport: { width: 360, height: 740 } }, { phone: true });
   await run('desktop', { viewport: { width: 1440, height: 900 } });
 } finally {
   await browser.close();

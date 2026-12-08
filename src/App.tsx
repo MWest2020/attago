@@ -363,18 +363,19 @@ export default function App() {
   };
 
   return (
-    <div className="h-dvh w-screen overflow-hidden flex flex-col bg-[#E7EAE2] dark:bg-[#0B0C0A] text-[#141712] dark:text-[#F3F4F0] select-none">
+    <div className="safe-pad h-dvh w-screen overflow-hidden flex flex-col bg-[#E7EAE2] dark:bg-[#0B0C0A] text-[#141712] dark:text-[#F3F4F0] select-none">
       {/* Strict 3-Zone Top Navigation Bar */}
-      <header className="h-14 shrink-0 z-20 px-4 sm:px-6 border-b border-black/10 dark:border-white/[0.08] bg-[#F5F6F2]/92 dark:bg-[#0E100D]/92 backdrop-blur-md flex items-center justify-between gap-6">
+      <header className="h-14 shrink-0 z-20 px-2 sm:px-6 border-b border-black/10 dark:border-white/[0.08] bg-[#F5F6F2]/92 dark:bg-[#0E100D]/92 backdrop-blur-md flex items-center justify-between gap-2 sm:gap-6">
         {/* Zone 1: Brand Wordmark */}
-        <span className="font-display text-xl sm:text-2xl font-bold tracking-[0.09em] whitespace-nowrap shrink-0">
+        {/* On a phone the header is just the screen tabs: the brand is on each screen, the offer in Menu */}
+        <span className="max-sm:hidden font-display text-xl sm:text-2xl font-bold tracking-[0.09em] whitespace-nowrap shrink-0">
           {t.brand}
         </span>
 
         {/* Zone 2: Single-Line View / Screen Navigation */}
         <nav
           aria-label="Screen navigation"
-          className="flex items-center gap-4 min-w-0"
+          className="flex items-center gap-4 min-w-0 max-sm:flex-1"
         >
           <div className="hidden xl:inline-flex items-center p-0.5 rounded-lg bg-black/5 dark:bg-white/[0.06] border border-black/10 dark:border-white/10">
             <button
@@ -406,7 +407,7 @@ export default function App() {
           <div
             className={`items-center p-0.5 rounded-lg bg-black/5 dark:bg-white/[0.06] border border-black/10 dark:border-white/10 ${
               viewMode === 'focus' ? 'inline-flex' : 'inline-flex xl:hidden'
-            }`}
+            } max-sm:flex max-sm:w-full`}
           >
             {t.topBar.screenTabs.map((label, idx) => {
               const screenIdx = idx as 0 | 1 | 2;
@@ -416,7 +417,7 @@ export default function App() {
                   key={label}
                   type="button"
                   onClick={() => setActiveScreen(screenIdx)}
-                  className={`h-8 px-2.5 sm:px-3 rounded-md text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                  className={`h-8 px-2.5 sm:px-3 rounded-md text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors max-sm:flex-1 ${
                     active
                       ? 'bg-[#4A5D3F] text-white'
                       : 'text-[#4C5347] dark:text-[#A5ACA0]'
@@ -433,14 +434,14 @@ export default function App() {
         <button
           type="button"
           onClick={() => setActiveModal('access')}
-          className="h-9 px-3.5 sm:px-4 rounded-lg bg-[#EA580C] hover:bg-[#F97316] text-white text-xs font-bold tracking-wide whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+          className="max-sm:hidden h-9 px-3.5 sm:px-4 rounded-lg bg-[#EA580C] hover:bg-[#F97316] text-white text-xs font-bold tracking-wide whitespace-nowrap shrink-0 cursor-pointer transition-colors"
         >
           {ctaLabel}
         </button>
       </header>
 
       {/* Zero-Scroll Rugged Tactical Workbench Stage */}
-      <main className="relative flex-1 min-h-0 overflow-hidden flex items-center justify-center p-3 sm:p-5">
+      <main className="relative flex-1 min-h-0 overflow-hidden flex items-center justify-center p-0 sm:p-5">
         <img
           src={ASSETS.workbenchBg}
           alt=""
