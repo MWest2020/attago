@@ -10,6 +10,15 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       {
+        // The fonts are bundled (src/main.tsx). AI Studio's template links Google Fonts in
+        // index.html; if a push from AI Studio brings that back, drop it from the build so the
+        // demo and the APK never call Google (AGENTS.md, Privacy).
+        name: 'strip-google-fonts',
+        transformIndexHtml(html: string): string {
+          return html.replace(/\s*<link[^>]+(fonts\.googleapis\.com|fonts\.gstatic\.com)[^>]*>/g, '');
+        },
+      },
+      {
         name: 'copy-unbundled-src-assets',
         apply: 'build',
         closeBundle(error?: Error): void {

@@ -52,8 +52,8 @@ The APK needs JDK 21 and the Android SDK; CI has both, the agent host does not.
   proxy that holds the key, never from the client (issue labelled `waiting-on-mark`).
 - **Privacy.** Adults, fitness data stays on the device (`localStorage`). No analytics, tracking or
   ad SDKs, no Firebase in the shipped app, no third-party requests: the fonts are bundled
-  (`@fontsource/*`, imported in `src/main.tsx`). The smoke test fails on any request outside the app (a request to Google Fonts, which an AI Studio
-  push could bring back in `index.html`, is a warning, so it never blocks the demo).
+  (`@fontsource/*`, imported in `src/main.tsx`). The smoke test fails on any request outside the app. If an AI Studio push brings the Google Fonts
+  `<link>` back into `index.html`, the build drops it (`strip-google-fonts` in `vite.config.ts`).
   The APK asks for INTERNET only (CI checks the permissions) and has `allowBackup="false"`.
 - **GoFundMe only on Instagram,** never in the app; the only payment in the app is the €1 unlock.
 - **No store submission** without Mark asking for it. Sideloaded APKs and the demo site only.

@@ -68,11 +68,18 @@ function ModalShell({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className={`fixed inset-0 ${zClass} flex items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-sm`}
+      className={`safe-pad fixed inset-0 ${zClass} bg-black/70 backdrop-blur-sm`}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
+      {/* the padding for the system bars (safe-pad) sits on the overlay, the spacing in here */}
+      <div
+        className="h-full w-full flex items-center justify-center p-3 sm:p-5"
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
+      >
       <div
         className={`w-full ${maxWidthClass} max-h-[90dvh] flex flex-col rounded-2xl bg-[#F6F7F3] dark:bg-[#131611] text-[#141712] dark:text-[#F3F4F0] border border-black/15 dark:border-white/12 shadow-[0_28px_70px_rgba(0,0,0,0.65)] overflow-hidden`}
       >
@@ -100,6 +107,7 @@ function ModalShell({
         <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4">
           {children}
         </div>
+      </div>
       </div>
     </div>
   );

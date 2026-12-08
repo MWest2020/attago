@@ -36,7 +36,6 @@ await mkdir(OUT, { recursive: true });
 // one browser at a time, with a capped JS heap (the agent host and CI runners are small)
 const browser = await chromium.launch({ args: ['--js-flags=--max-old-space-size=512'] });
 const failures = [];
-const warned = new Set();
 
 async function run(name, contextOptions, { phone = false } = {}) {
   const context = await browser.newContext({ ...contextOptions, locale: 'en-US' });
@@ -47,13 +46,6 @@ async function run(name, contextOptions, { phone = false } = {}) {
   page.on('request', (r) => {
     const url = r.url();
     if (url.startsWith(origin) || url.startsWith('data:') || url.startsWith('blob:')) return;
-    // AI Studio's template loads Google Fonts; if a push from AI Studio brings that back, warn
-    // (the fonts are bundled, src/main.tsx) instead of blocking the demo and the APK
-    if (/^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(url)) {
-      if (!warned.has(url)) console.log(`::warning::request to Google Fonts (${url}): the fonts are bundled, drop the <link> from index.html (AGENTS.md, Privacy)`);
-      warned.add(url);
-      return;
-    }
     problems.push(`request outside the app: ${url}`);
   });
   page.on('requestfailed', (r) => problems.push(`failed request: ${r.url()}`));
@@ -79,7 +71,11 @@ async function run(name, contextOptions, { phone = false } = {}) {
     // frame inside it, and every screen tab visible and not covered by another element
     await step('full screen, nothing wider than the phone', async () => {
       const { scrollWidth, innerWidth, frames } = await page.evaluate(() => ({
-        scrollWidth: document.documentElement.scrollWidth,
+        // the root clips (overflow-hidden), so measure the header itself and the page
+        scrollWidth: Math.max(
+          document.documentElement.scrollWidth,
+          ...[...document.querySelectorAll('header, header *')].map((el) => el.getBoundingClientRect().right),
+        ),
         innerWidth: window.innerWidth,
         frames: [...document.querySelectorAll('[class*="rounded-[36px]"]')].map((el) => {
           const r = el.getBoundingClientRect();
