@@ -1,0 +1,78 @@
+import groovy.json.JsonSlurper
+
+apply plugin: 'com.android.application'
+
+// The version name follows package.json; the version code is the CI run number
+// (-PattagoVersionCode=N), so every APK from main installs over the previous one. 1 for a plain build.
+def packageVersion = new JsonSlurper().parse(rootProject.file('../package.json')).version
+
+// Release signing comes only from the environment, never from a file in the repository:
+// ATTAGO_KEYSTORE (path to the keystore), ATTAGO_KEYSTORE_PASSWORD, ATTAGO_KEY_ALIAS and
+// ATTAGO_KEY_PASSWORD (docs/how-to/release.md, Signing). With none of them set, the release build
+// is unsigned; with only some of them set, the build stops, so a typo never gives a quietly unsigned APK.
+def signingVars = ['ATTAGO_KEYSTORE', 'ATTAGO_KEYSTORE_PASSWORD', 'ATTAGO_KEY_ALIAS', 'ATTAGO_KEY_PASSWORD']
+def signingEnv = signingVars.collectEntries { [(it): System.getenv(it)] }
+def signingSet = signingVars.findAll { signingEnv[it] }
+def signed = signingSet.size() == signingVars.size()
+if (!signingSet.isEmpty() && !signed) {
+    throw new GradleException("Release signing needs all of ${signingVars.join(', ')}; missing: ${(signingVars - signingSet).join(', ')} (docs/how-to/release.md)")
+}
+def keystore = signed ? new File(signingEnv['ATTAGO_KEYSTORE']) : null
+if (signed && !keystore.isFile()) {
+    throw new GradleException("ATTAGO_KEYSTORE points to a file that does not exist: ${keystore}")
+}
+
+android {
+    namespace = "work.westerweel.attago"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "work.westerweel.attago"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode((project.findProperty('attagoVersionCode') ?: '1') as Integer)
+        versionName packageVersion
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    if (signed) {
+        signingConfigs {
+            release {
+                storeFile keystore
+                storePassword signingEnv['ATTAGO_KEYSTORE_PASSWORD']
+                keyAlias signingEnv['ATTAGO_KEY_ALIAS']
+                keyPassword signingEnv['ATTAGO_KEY_PASSWORD']
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (signed) signingConfig signingConfigs.release
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
