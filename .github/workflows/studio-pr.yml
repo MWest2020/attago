@@ -1,11 +1,13 @@
 # The AI Studio route (README.md, "Working with AI Studio"): AI Studio syncs to the branch
 # `studio`, never to main. On every push to `studio` this opens a PR studio -> main, or leaves
 # the open one in place (the push already updated it). The PR runs the normal pipeline (ci.yml);
-# merge it when CI is green, with a squash merge. Nothing here merges or pushes.
+# merge it when CI is green with "Create a merge commit" (not squash: then `studio` stays an
+# ancestor of main and the next PR shows only the new sync). Nothing here merges or pushes.
 #
 # A PR opened with the workflow token does not start ci.yml's pull_request run (GitHub does not
 # let the token trigger workflows), so on opening it starts ci.yml on the branch by hand; later
-# pushes to `studio` come from AI Studio and run ci.yml as a normal PR update.
+# pushes to `studio` come from AI Studio and run ci.yml as a normal PR update. The first run has
+# no Pages preview (that needs a pull_request run); the next push to `studio` brings one.
 # Opening the PR needs the repo setting "Allow GitHub Actions to create and approve pull requests"
 # (Settings > Actions > General). Without it the run warns with a link to open the PR by hand,
 # and still starts CI on the branch.
@@ -49,7 +51,7 @@ jobs:
           - [ ] CI is green (typecheck, build, no API key, smoke test, APK). If `bun install --frozen-lockfile` fails, AI Studio rewrote `bun.lock`: restore it in this branch and run `bun install`.
           - [ ] The pipeline files are still there: `android/`, `.github/`, `capacitor.config.ts`, the `@fontsource` imports in `src/main.tsx`, the Capacitor and Playwright entries in `package.json`.
           - [ ] No GoFundMe in the app (Instagram only); no external requests or keys.
-          - [ ] Merge with **squash**. Never force-push over main.
+          - [ ] Merge with **Create a merge commit** (the one exception to squash, so `studio` stays in main's history). Never force-push over main.
           EOF
           )
           if url=$(gh pr create -R "$REPO" --head studio --base main \
@@ -57,7 +59,7 @@ jobs:
             echo "Opened $url"
           else
             # the repo setting is off: CI still runs on the branch; a person opens the PR
-            echo "::warning::Could not open the PR (repo setting 'Allow GitHub Actions to create and approve pull requests' is off). Open it here: https://github.com/$REPO/compare/main...studio?expand=1"
+            echo "::warning::Could not open the PR (see the error above; usually the repo setting 'Allow GitHub Actions to create and approve pull requests' is off). Open it here: https://github.com/$REPO/compare/main...studio?expand=1"
           fi
           gh workflow run ci.yml -R "$REPO" --ref studio
           echo "Started ci.yml on studio; its checks show on the commit and on the PR."

@@ -8,9 +8,10 @@ APK, once the tests pass. Store releases (Google Play) are not part of this and 
 On every PR and every push to main:
 
 1. **web**: `bun install --frozen-lockfile`, the typecheck (`bun run lint`), the build (`dist/`),
-   a check that no API key is in `dist/`, and the Playwright smoke test (`tests/smoke.mjs`: the app
-   loads on a Pixel 7 and a desktop, the screens open, an exercise and the workout start; any script
-   error or request outside the app fails it). Screenshots: the run's artifact `smoke-screenshots`.
+   a check that no API key is in `dist/`, a check for GoFundMe in `dist/` and for images over 300 KB,
+   and the Playwright smoke test (`tests/smoke.mjs`: the app loads on a Pixel 7, a 360 px phone and
+   a desktop, the tabs and the Menu drawer open, an exercise and the workout start, the landing page
+   `#site` loads; any script error or request outside the app fails it). Screenshots: the run's artifact `smoke-screenshots`.
 2. **android**: the same `dist/` copied into `android/` (`cap sync`), then `assembleRelease` signed
    with the Attago key (a debug build when the signing secrets are missing, as in PRs from forks).
    CI checks the package name, target SDK 36, the signature and that INTERNET is the only permission.

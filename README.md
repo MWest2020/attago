@@ -64,11 +64,15 @@ AI Studio may keep building the app, but **it syncs to the branch `studio`, neve
    Allow GitHub Actions to create and approve pull requests* is on, the workflow cannot open the
    PR itself: it still starts CI and its run shows the link to open the PR
    (https://github.com/MWest2020/attago/compare/main...studio?expand=1).
-3. Merge only when CI is green, with **squash and merge**. Never force-push over `main`.
+3. Merge only when CI is green, with **Create a merge commit** (for `studio` only; other PRs are
+   squashed). That keeps `studio` in `main`'s history, so the next PR shows only the new sync.
+   Never force-push over `main`.
 4. If CI fails on `bun install --frozen-lockfile`, AI Studio rewrote `bun.lock` and dropped the
-   pipeline's dependencies (Capacitor, the bundled fonts, Playwright). Restore `bun.lock`,
-   `package.json` and `capacitor.config.ts` from `main` in the `studio` branch, run `bun install`,
-   push, and CI goes green again.
+   pipeline's dependencies (Capacitor, the bundled fonts, Playwright). In the `studio` branch,
+   restore `bun.lock` (and `capacitor.config.ts` if it changed) from `main`, keep `package.json`,
+   run `bun install` so the lockfile also picks up any new dependency, and push.
+5. CI also fails on GoFundMe in the app (it belongs on Instagram only) and on images over 300 KB
+   (they ship in the APK; recompress to JPEG quality ~82).
 
 After a merge, the next AI Studio sync should start from the new `main`, so the two do not drift.
 The `app/`, `build.gradle.kts`, `settings.gradle.kts` and `gradle/` at the root are AI Studio's own
@@ -79,7 +83,8 @@ Android template; the pipeline does not build them (the app that ships is in `an
 - No analytics, tracking or ad SDKs. Your plan and progress stay on the device (`localStorage`).
 - The app makes no requests outside itself: the fonts and images are bundled, and the smoke test
   fails on any outside request.
-- No API keys in the client: the web build and the APK are public, and CI refuses a key in them.
+- No API keys in the client: the web build and the APK are public, and CI refuses a Google/Gemini
+  key in them.
   A future AI feature would go through a small server that holds the key.
 
 ## Contributing and rules

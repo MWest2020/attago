@@ -27,7 +27,8 @@ The in-app working title is still "Combat Calisthenics" (`index.html`, `src/data
   (the Website button in the Menu drawer); the APK always starts in the app.
 - Exercise photos: `src/assets/images/studio_*.jpg`, recoloured for skin tone and outfit in a
   canvas (`src/utils/recolorStudioImage.ts`). They ship in the APK, so keep them small: JPEG
-  quality ~82 (AI Studio's originals were 10x larger; PR #6 recompressed them).
+  quality ~82, under 300 KB each (CI fails above that; AI Studio's originals were 10x larger, PR #6
+  recompressed them).
 - `README.md` is for people: what Attago is, the links, install, and the AI Studio route
   (AI Studio syncs to the branch `studio`; `.github/workflows/studio-pr.yml` opens the PR).
 - `.github/workflows/ci.yml` is the whole pipeline; `docs/how-to/release.md` explains it.
@@ -75,4 +76,5 @@ The APK needs JDK 21 and the Android SDK; CI has both, the agent host does not.
   the repo secrets `ATTAGO_KEYSTORE_B64`, `ATTAGO_KEYSTORE_PASSWORD`, `ATTAGO_KEY_PASSWORD`
   (alias `attago`, set in the workflow). Never commit a `.jks`/`.keystore` (`.gitignore` refuses them). Losing the
   key means every phone has to uninstall once before the next APK installs.
-- Work in a branch and a PR; CI must be green; squash-merge.
+- Work in a branch and a PR; CI must be green; squash-merge. The one exception: the AI Studio PR
+  `studio` → `main` is merged with a merge commit, so `studio` stays in main's history.

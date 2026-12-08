@@ -101,7 +101,8 @@ async function run(name, contextOptions, { phone = false } = {}) {
       const menuBtn = page.getByRole('button', { name: 'Menu', exact: true });
       const menuBox = await menuBtn.boundingBox();
       if (!menuBox) throw new Error('hamburger "Menu" button is not shown');
-      if (menuBox.x < 0 || menuBox.x + menuBox.width > page.viewportSize().width) throw new Error('hamburger "Menu" button is off screen');
+      const vp = page.viewportSize();
+      if (menuBox.x < 0 || menuBox.y < 0 || menuBox.x + menuBox.width > vp.width || menuBox.y + menuBox.height > vp.height) throw new Error('hamburger "Menu" button is off screen');
       const label = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.getAttribute('aria-label') ?? '', [menuBox.x + menuBox.width / 2, menuBox.y + menuBox.height / 2]);
       if (label !== 'Menu') throw new Error('hamburger "Menu" button is covered');
     });
@@ -151,6 +152,8 @@ async function run(name, contextOptions, { phone = false } = {}) {
 
   // AI Studio's landing page inside the same build: it too may not call anything outside the app.
   // A fresh tab, so leaving the workout does not abort its image loads (a "failed request").
+  await page.waitForLoadState('networkidle').catch(() => {});
+  await page.close();
   page = watch(await context.newPage());
   await step('the website (#site) opens', async () => {
     await page.goto(`${origin}/#site`, { waitUntil: 'networkidle' });

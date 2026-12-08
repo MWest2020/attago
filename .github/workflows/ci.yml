@@ -52,6 +52,20 @@ jobs:
             echo "::error::dist/ contains an API key or GEMINI_API_KEY (files above). Keys belong on a server, never in the web build or the APK (AGENTS.md, Secrets)."
             exit 1
           fi
+      # An AI Studio sync can bring back what was taken out on purpose (AGENTS.md, README.md):
+      # GoFundMe belongs on Instagram only, and full-size images bloat the APK.
+      - name: No GoFundMe in the app, no oversized images
+        run: |
+          if grep -rli gofundme dist; then
+            echo "::error::GoFundMe in the app (files above). GoFundMe is on Instagram only (AGENTS.md, Rules)."
+            exit 1
+          fi
+          big=$(find src/assets/images -type f -size +300k)
+          if [ -n "$big" ]; then
+            echo "$big"
+            echo "::error::Images over 300 KB (above). They ship in the APK: recompress to JPEG quality ~82 (AGENTS.md, Layout)."
+            exit 1
+          fi
       - name: Smoke test (Playwright, headless Chromium)
         run: |
           bunx playwright install --with-deps --only-shell chromium
