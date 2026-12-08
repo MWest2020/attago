@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Palette, Pause, Play, RotateCcw } from 'lucide-react';
+import { Activity, Camera, Layers, Palette, Pause, Play, RotateCcw } from 'lucide-react';
 import { HAIR_COLORS, OUTFIT_COLORS, SKIN_TONES } from '../data/translations';
+import { useRecoloredStudioImage } from '../utils/recolorStudioImage';
 import type {
   BodyType,
   ExerciseAnimationId,
@@ -39,9 +40,252 @@ interface Keyframe {
 
 type MuscleZone = 'chest' | 'core' | 'back' | 'hips' | 'legs' | 'arms';
 
+const MUSCLE_LABELS: Record<MuscleZone, { nl: string; en: string }> = {
+  chest: { nl: 'Borst', en: 'Chest' },
+  back: { nl: 'Rug', en: 'Back' },
+  core: { nl: 'Core & Buik', en: 'Core & Abs' },
+  hips: { nl: 'Heupen & Billen', en: 'Hips & Glutes' },
+  legs: { nl: 'Benen (Quads)', en: 'Legs (Quads)' },
+  arms: { nl: 'Schouders & Armen', en: 'Shoulders & Arms' },
+};
+
+interface NanoBananaFrameSet {
+  startSrc: string;
+  midSrc: string;
+  peakSrc: string;
+  mirrorStart?: boolean;
+  outfitMaxRatio?: number;
+  startLabel: { nl: string; en: string };
+  midLabel: { nl: string; en: string };
+  peakLabel: { nl: string; en: string };
+}
+
+interface GenderedNanoBanana {
+  male: NanoBananaFrameSet;
+  female: NanoBananaFrameSet;
+}
+
+const MALE_HIP_SET: NanoBananaFrameSet = {
+  startSrc: '/src/assets/images/studio_hip_male_start_1796676144787.jpg',
+  midSrc: '/src/assets/images/studio_hip_male_mid_1796679232891.jpg',
+  peakSrc: '/src/assets/images/studio_hip_male_peak_1796676145856.jpg',
+  outfitMaxRatio: 0.68,
+  startLabel: { nl: 'Start · Neutraal', en: 'Start · Neutral' },
+  midLabel: { nl: 'Mid · Heup naar voren', en: 'Mid · Shift Forward' },
+  peakLabel: { nl: 'Piek · Heup openen', en: 'Peak · Open Hip' },
+};
+
+const FEMALE_HIP_SET: NanoBananaFrameSet = {
+  startSrc: '/src/assets/images/studio_hip_start_1796675283945.jpg',
+  midSrc: '/src/assets/images/studio_hip_female_mid_1796679234696.jpg',
+  peakSrc: '/src/assets/images/studio_hip_mobility_1796673160984.jpg',
+  outfitMaxRatio: 0.68,
+  startLabel: { nl: 'Start · Neutraal', en: 'Start · Neutral' },
+  midLabel: { nl: 'Mid · Heup naar voren', en: 'Mid · Shift Forward' },
+  peakLabel: { nl: 'Piek · Heup openen', en: 'Peak · Open Hip' },
+};
+
+const MALE_PUSHUP_SET: NanoBananaFrameSet = {
+  startSrc: '/src/assets/images/studio_pushup_form_1796673158204.jpg',
+  midSrc: '/src/assets/images/studio_pushup_male_mid_1796679236901.jpg',
+  peakSrc: '/src/assets/images/studio_pushup_low_1796675280476.jpg',
+  outfitMaxRatio: 0.72,
+  startLabel: { nl: 'Start · Hoge plank', en: 'Start · High Plank' },
+  midLabel: { nl: 'Mid · Halverwege (45°)', en: 'Mid · Halfway (45°)' },
+  peakLabel: { nl: 'Piek · Borst laag', en: 'Peak · Low Tension' },
+};
+
+const FEMALE_PUSHUP_SET: NanoBananaFrameSet = {
+  startSrc: '/src/assets/images/studio_pushup_female_start_1796676152581.jpg',
+  midSrc: '/src/assets/images/studio_pushup_female_mid_1796679239147.jpg',
+  peakSrc: '/src/assets/images/studio_pushup_female_low_1796676159384.jpg',
+  outfitMaxRatio: 0.72,
+  startLabel: { nl: 'Start · Hoge plank', en: 'Start · High Plank' },
+  midLabel: { nl: 'Mid · Halverwege (45°)', en: 'Mid · Halfway (45°)' },
+  peakLabel: { nl: 'Piek · Borst laag', en: 'Peak · Low Tension' },
+};
+
+const MALE_PLANK_SET: NanoBananaFrameSet = {
+  startSrc: '/src/assets/images/studio_plank_male_start_1796676157153.jpg',
+  midSrc: '/src/assets/images/studio_plank_male_mid_1796679265715.jpg',
+  peakSrc: '/src/assets/images/studio_plank_male_peak_1796676158620.jpg',
+  mirrorStart: true,
+  outfitMaxRatio: 0.72,
+  startLabel: { nl: 'Start · Basis', en: 'Start · Base' },
+  midLabel: { nl: 'Mid · Core opbouwen', en: 'Mid · Engage Core' },
+  peakLabel: { nl: 'Piek · Core Brace', en: 'Peak · Core Brace' },
+};
+
+const FEMALE_PLANK_SET: NanoBananaFrameSet = {
+  startSrc: '/src/assets/images/studio_plank_core_1796673159556.jpg',
+  midSrc: '/src/assets/images/studio_plank_female_mid_1796679267946.jpg',
+  peakSrc: '/src/assets/images/studio_plank_peak_1796675282721.jpg',
+  outfitMaxRatio: 0.72,
+  startLabel: { nl: 'Start · Basis', en: 'Start · Base' },
+  midLabel: { nl: 'Mid · Core opbouwen', en: 'Mid · Engage Core' },
+  peakLabel: { nl: 'Piek · Core Brace', en: 'Peak · Core Brace' },
+};
+
+const BACK_SET: NanoBananaFrameSet = {
+  startSrc: '/src/assets/images/studio_back_start_1796675284020.jpg',
+  midSrc: '/src/assets/images/studio_back_mid_1796679262597.jpg',
+  peakSrc: '/src/assets/images/studio_back_posture_1796673161811.jpg',
+  outfitMaxRatio: 0.73,
+  startLabel: { nl: 'Start · Y-Strek', en: 'Start · Y-Reach' },
+  midLabel: { nl: 'Mid · Borst liften', en: 'Mid · Chest Lift' },
+  peakLabel: { nl: 'Piek · W-Knijp', en: 'Peak · W-Squeeze' },
+};
+
+const SQUAT_SET: NanoBananaFrameSet = {
+  startSrc: '/src/assets/images/studio_squat_top_1796675286668.jpg',
+  midSrc: '/src/assets/images/studio_squat_mid_1796679238962.jpg',
+  peakSrc: '/src/assets/images/studio_split_squat_1796673162933.jpg',
+  outfitMaxRatio: 0.68,
+  startLabel: { nl: 'Start · Stand', en: 'Start · Stance' },
+  midLabel: { nl: 'Mid · Gecontroleerd zakken', en: 'Mid · Lowering' },
+  peakLabel: { nl: 'Piek · Diep', en: 'Peak · Bottom' },
+};
+
+const MALE_KETTLEBELL_SET: NanoBananaFrameSet = {
+  startSrc: '/src/assets/images/studio_kb_hinge_1796675286851.jpg',
+  midSrc: '/src/assets/images/studio_kb_mid_1796679263738.jpg',
+  peakSrc: '/src/assets/images/studio_kettlebell_swing_1796673163305.jpg',
+  outfitMaxRatio: 0.64,
+  startLabel: { nl: 'Start · Hip Hinge', en: 'Start · Hip Hinge' },
+  midLabel: { nl: 'Mid · Heup-drive', en: 'Mid · Hip Drive' },
+  peakLabel: { nl: 'Piek · Swing Lock', en: 'Peak · Swing Lock' },
+};
+
+const FEMALE_KETTLEBELL_SET: NanoBananaFrameSet = {
+  startSrc: '/src/assets/images/studio_kb_female_start_1796679309263.jpg',
+  midSrc: '/src/assets/images/studio_kb_female_mid_1796679311522.jpg',
+  peakSrc: '/src/assets/images/studio_kb_female_peak_1796679311458.jpg',
+  outfitMaxRatio: 0.64,
+  startLabel: { nl: 'Start · Hip Hinge', en: 'Start · Hip Hinge' },
+  midLabel: { nl: 'Mid · Heup-drive', en: 'Mid · Hip Drive' },
+  peakLabel: { nl: 'Piek · Swing Lock', en: 'Peak · Swing Lock' },
+};
+
+const NANO_BANANA_ANIMATIONS: Record<ExerciseAnimationId, GenderedNanoBanana> = {
+  hip_back_mobility: {
+    male: MALE_HIP_SET,
+    female: FEMALE_HIP_SET,
+  },
+  pushup_incline: {
+    male: MALE_PUSHUP_SET,
+    female: FEMALE_PUSHUP_SET,
+  },
+  pushup_floor: {
+    male: MALE_PUSHUP_SET,
+    female: FEMALE_PUSHUP_SET,
+  },
+  plank_core: {
+    male: MALE_PLANK_SET,
+    female: FEMALE_PLANK_SET,
+  },
+  back_ywt: {
+    male: BACK_SET,
+    female: BACK_SET,
+  },
+  inverted_row: {
+    male: {
+      ...BACK_SET,
+      startLabel: { nl: 'Start · Strek', en: 'Start · Extend' },
+      midLabel: { nl: 'Mid · Aantrekken', en: 'Mid · Pull Drive' },
+      peakLabel: { nl: 'Piek · Rug-knijp', en: 'Peak · Back Squeeze' },
+    },
+    female: {
+      ...BACK_SET,
+      startLabel: { nl: 'Start · Strek', en: 'Start · Extend' },
+      midLabel: { nl: 'Mid · Aantrekken', en: 'Mid · Pull Drive' },
+      peakLabel: { nl: 'Piek · Rug-knijp', en: 'Peak · Back Squeeze' },
+    },
+  },
+  hollow_hold: {
+    male: {
+      ...MALE_PLANK_SET,
+      peakLabel: { nl: 'Piek · Maximale Core', en: 'Peak · Full Core' },
+    },
+    female: {
+      ...FEMALE_PLANK_SET,
+      peakLabel: { nl: 'Piek · Maximale Core', en: 'Peak · Full Core' },
+    },
+  },
+  split_squat: {
+    male: SQUAT_SET,
+    female: SQUAT_SET,
+  },
+  squat_burpee: {
+    male: {
+      ...SQUAT_SET,
+      peakLabel: { nl: 'Piek · Diep', en: 'Peak · Drive' },
+    },
+    female: {
+      ...SQUAT_SET,
+      peakLabel: { nl: 'Piek · Diep', en: 'Peak · Drive' },
+    },
+  },
+  kettlebell_swing: {
+    male: MALE_KETTLEBELL_SET,
+    female: FEMALE_KETTLEBELL_SET,
+  },
+  kettlebell_goblet_squat: {
+    male: {
+      ...MALE_KETTLEBELL_SET,
+      startLabel: { nl: 'Start · Zakken', en: 'Start · Load' },
+      midLabel: { nl: 'Mid · Uitduwen', en: 'Mid · Drive Up' },
+      peakLabel: { nl: 'Piek · Lockout', en: 'Peak · Lockout' },
+    },
+    female: {
+      ...FEMALE_KETTLEBELL_SET,
+      startLabel: { nl: 'Start · Zakken', en: 'Start · Load' },
+      midLabel: { nl: 'Mid · Uitduwen', en: 'Mid · Drive Up' },
+      peakLabel: { nl: 'Piek · Lockout', en: 'Peak · Lockout' },
+    },
+  },
+};
+
+const NANO_BANANA_CYCLE_MS = 7800;
+
+/**
+ * Calm 3-frame Studio coaching cycle (Start -> Mid -> Peak -> Mid -> Start):
+ *  - 0.00..0.22: Hold Start
+ *  - 0.22..0.34: Smooth ease Start -> Mid
+ *  - 0.34..0.44: Clear beat on Mid
+ *  - 0.44..0.56: Smooth ease Mid -> Peak
+ *  - 0.56..0.76: Hold Peak
+ *  - 0.76..0.86: Smooth ease Peak -> Mid
+ *  - 0.86..1.00: Smooth ease Mid -> Start
+ */
+function computeThreeFrameBlends(progress: number): {
+  midBlend: number;
+  peakBlend: number;
+  stage: 'start' | 'mid' | 'peak';
+} {
+  const p = ((progress % 1) + 1) % 1;
+  if (p <= 0.22) return { midBlend: 0, peakBlend: 0, stage: 'start' };
+  if (p <= 0.34) {
+    const b = easeCosine((p - 0.22) / 0.12);
+    return { midBlend: b, peakBlend: 0, stage: b >= 0.5 ? 'mid' : 'start' };
+  }
+  if (p <= 0.44) return { midBlend: 1, peakBlend: 0, stage: 'mid' };
+  if (p <= 0.56) {
+    const b = easeCosine((p - 0.44) / 0.12);
+    return { midBlend: 1, peakBlend: b, stage: b >= 0.5 ? 'peak' : 'mid' };
+  }
+  if (p <= 0.76) return { midBlend: 1, peakBlend: 1, stage: 'peak' };
+  if (p <= 0.86) {
+    const b = 1 - easeCosine((p - 0.76) / 0.1);
+    return { midBlend: 1, peakBlend: b, stage: b >= 0.5 ? 'peak' : 'mid' };
+  }
+  const b = 1 - easeCosine((p - 0.86) / 0.14);
+  return { midBlend: b, peakBlend: 0, stage: b >= 0.5 ? 'mid' : 'start' };
+}
+
 interface AnimationSpec {
   cycleMs: number;
   prop: 'mat' | 'incline_bench' | 'bar' | 'kettlebell';
+  /** Index 0 = primary target muscle; indices 1+ = secondary supporting muscles */
   activeZones: MuscleZone[];
   keyframes: Keyframe[];
 }
@@ -247,16 +491,117 @@ function buildSculptedTorso(
   const seamStart = pt(bottomStart + 0.02, 0.5);
   const seamEnd = pt(1.02, 0.5);
 
+  // Sculpted anatomical muscle group overlays synced directly to torso basis
+  const chestMuscle = toPath([
+    pt(0.08, isMale ? 10.6 : 8.2),
+    pt(0.22, isMale ? 14.0 : 13.0),
+    pt(0.39, isMale ? 11.5 : 9.4),
+    pt(0.36, 2.0),
+    pt(0.12, 1.5),
+  ]);
+
+  const backMuscle = toPath([
+    pt(0.04, isMale ? -9.8 : -8.0),
+    pt(0.30, isMale ? -12.6 : -10.2),
+    pt(0.68, isMale ? -9.0 : -7.8),
+    pt(0.84, isMale ? -9.8 : -9.0),
+    pt(0.80, -2.2),
+    pt(0.36, -2.8),
+    pt(0.08, -2.0),
+  ]);
+
+  const coreMuscle = toPath([
+    pt(0.42, isMale ? 10.8 : 8.4),
+    pt(0.66, isMale ? 9.6 : 7.2),
+    pt(0.88, isMale ? 9.8 : 8.6),
+    pt(0.86, -0.8),
+    pt(0.44, -0.5),
+  ]);
+
+  const hipsMuscle = toPath([
+    pt(0.76, isMale ? 9.6 : 9.2),
+    pt(0.96, isMale ? 10.6 : 10.2),
+    pt(1.10, isMale ? -1.8 : -2.6),
+    pt(0.95, isMale ? -12.0 : -14.2),
+    pt(0.74, isMale ? -9.8 : -10.4),
+  ]);
+
+  const chestFibers: [Point, Point][] = [
+    [pt(0.16, 2.5), pt(0.20, isMale ? 12.2 : 10.8)],
+    [pt(0.27, 2.5), pt(0.31, isMale ? 11.4 : 9.8)],
+  ];
+  const backFibers: [Point, Point][] = [
+    [pt(0.16, -3.2), pt(0.24, isMale ? -11.0 : -8.8)],
+    [pt(0.36, -3.5), pt(0.44, isMale ? -10.6 : -8.6)],
+    [pt(0.56, -3.2), pt(0.66, isMale ? -8.5 : -7.4)],
+  ];
+  const coreSegments: [Point, Point][] = [
+    [pt(0.52, 0.2), pt(0.52, isMale ? 9.6 : 7.4)],
+    [pt(0.64, 0.2), pt(0.64, isMale ? 9.2 : 6.8)],
+    [pt(0.76, 0.2), pt(0.76, isMale ? 9.4 : 7.6)],
+  ];
+
+  const hipFibers: [Point, Point][] = [
+    [pt(0.84, -2.5), pt(0.95, isMale ? -10.2 : -12.0)],
+    [pt(0.86, 1.5), pt(0.96, isMale ? 8.8 : 8.6)],
+  ];
+
+  const waistBandL = pt(bottomStart + 0.02, isMale ? 10.4 : 8.8);
+  const waistBandR = pt(bottomStart + 0.02, isMale ? -10.0 : -9.4);
+
   return {
+    fx,
+    fy,
     fullBody,
     topGarment,
     bottomGarment,
     seamStart,
     seamEnd,
-    chestPt: pt(0.26, 6.8),
-    backPt: pt(0.32, -6.8),
-    corePt: pt(0.64, 3.2),
+    waistBandL,
+    waistBandR,
+    chestMuscle,
+    backMuscle,
+    coreMuscle,
+    hipsMuscle,
+    chestFibers,
+    backFibers,
+    coreSegments,
+    hipFibers,
+    chestPt: pt(0.24, 7.6),
+    backPt: pt(0.38, -7.8),
+    corePt: pt(0.64, 4.8),
+    hipsPt: pt(0.92, -3.2),
   };
+}
+
+function buildLimbMusclePatch(
+  a: Point,
+  b: Point,
+  tStart: number,
+  tEnd: number,
+  widthPos: number,
+  widthNeg: number
+): { path: string; fiber: [Point, Point]; center: Point } {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len;
+  const uy = dy / len;
+  const nx = -uy;
+  const ny = ux;
+
+  const p0 = { x: a.x + dx * tStart, y: a.y + dy * tStart };
+  const p1 = { x: a.x + dx * tEnd, y: a.y + dy * tEnd };
+  const mid = { x: a.x + dx * ((tStart + tEnd) * 0.48), y: a.y + dy * ((tStart + tEnd) * 0.48) };
+
+  const c1 = { x: mid.x + nx * widthPos, y: mid.y + ny * widthPos };
+  const c2 = { x: mid.x - nx * widthNeg, y: mid.y - ny * widthNeg };
+
+  const path = `M ${p0.x.toFixed(1)} ${p0.y.toFixed(1)} Q ${c1.x.toFixed(1)} ${c1.y.toFixed(1)} ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} Q ${c2.x.toFixed(1)} ${c2.y.toFixed(1)} ${p0.x.toFixed(1)} ${p0.y.toFixed(1)} Z`;
+  const f0 = { x: a.x + dx * (tStart + 0.08), y: a.y + dy * (tStart + 0.08) };
+  const f1 = { x: a.x + dx * (tEnd - 0.08), y: a.y + dy * (tEnd - 0.08) };
+
+  return { path, fiber: [f0, f1], center: mid };
 }
 
 function buildTrainerShoe(ankle: Point, toe: Point): { body: string; sole: string } {
@@ -285,6 +630,29 @@ function buildTrainerShoe(ankle: Point, toe: Point): { body: string; sole: strin
     body: `M ${heelTop.x.toFixed(1)} ${heelTop.y.toFixed(1)} Q ${instep.x.toFixed(1)} ${instep.y.toFixed(1)} ${toeTop.x.toFixed(1)} ${toeTop.y.toFixed(1)} L ${toeBot.x.toFixed(1)} ${toeBot.y.toFixed(1)} L ${heelBot.x.toFixed(1)} ${heelBot.y.toFixed(1)} Z`,
     sole: `M ${heelBot.x.toFixed(1)} ${heelBot.y.toFixed(1)} L ${toeBot.x.toFixed(1)} ${toeBot.y.toFixed(1)}`,
   };
+}
+
+function buildSculptedHand(elbow: Point, hand: Point, scale: number): string {
+  const dx = hand.x - elbow.x;
+  const dy = hand.y - elbow.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len;
+  const uy = dy / len;
+  const nx = -uy;
+  const ny = ux;
+
+  const wristL = { x: hand.x - ux * 1.4 * scale + nx * 2.5 * scale, y: hand.y - uy * 1.4 * scale + ny * 2.5 * scale };
+  const wristR = { x: hand.x - ux * 1.4 * scale - nx * 2.5 * scale, y: hand.y - uy * 1.4 * scale - ny * 2.5 * scale };
+  const knuckleL = { x: hand.x + ux * 3.8 * scale + nx * 2.8 * scale, y: hand.y + uy * 3.8 * scale + ny * 2.8 * scale };
+  const knuckleR = { x: hand.x + ux * 3.8 * scale - nx * 2.4 * scale, y: hand.y + uy * 3.8 * scale - ny * 2.4 * scale };
+  const tip = { x: hand.x + ux * 6.4 * scale + nx * 0.2 * scale, y: hand.y + uy * 6.4 * scale + ny * 0.2 * scale };
+
+  return [
+    `M ${wristL.x.toFixed(1)} ${wristL.y.toFixed(1)}`,
+    `Q ${knuckleL.x.toFixed(1)} ${knuckleL.y.toFixed(1)} ${tip.x.toFixed(1)} ${tip.y.toFixed(1)}`,
+    `Q ${knuckleR.x.toFixed(1)} ${knuckleR.y.toFixed(1)} ${wristR.x.toFixed(1)} ${wristR.y.toFixed(1)}`,
+    'Z',
+  ].join(' ');
 }
 
 const ANIMATIONS: Record<ExerciseAnimationId, AnimationSpec> = {
@@ -1283,6 +1651,7 @@ interface ExerciseAnimatorProps {
   lang: Language;
   fillContainer?: boolean;
   showControls?: boolean;
+  allowStudioToggle?: boolean;
   paused?: boolean;
   onBodyTypeChange?: (next: BodyType) => void;
   onOpenColorPicker?: () => void;
@@ -1294,24 +1663,63 @@ export function ExerciseAnimator({
   lang,
   fillContainer = false,
   showControls = false,
+  allowStudioToggle = true,
   paused: externalPaused = false,
   onBodyTypeChange,
   onOpenColorPicker,
 }: ExerciseAnimatorProps) {
   const uid = useId().replace(/:/g, '');
   const spec = ANIMATIONS[animationId] ?? ANIMATIONS.pushup_incline;
+  const genderedPair =
+    NANO_BANANA_ANIMATIONS[animationId] ?? NANO_BANANA_ANIMATIONS.pushup_incline;
+  const bananaPair = genderedPair[appearance.bodyType];
+
+  const [viewMode, setViewMode] = useState<'banana' | '2d'>('banana');
+  const [bananaImgFailed, setBananaImgFailed] = useState(false);
   const [internalPaused, setInternalPaused] = useState(false);
+  const [lockedPhase, setLockedPhase] = useState<'start' | 'mid' | 'peak' | null>(null);
+  const [showMuscles, setShowMuscles] = useState(true);
   const [speed, setSpeed] = useState<0.5 | 1 | 1.5>(1);
   const [progress, setProgress] = useState(0);
 
-  const isPaused = externalPaused || internalPaused;
+  const activeView: 'banana' | '2d' = bananaImgFailed ? '2d' : viewMode;
+  const effectiveCycleMs =
+    activeView === 'banana' ? NANO_BANANA_CYCLE_MS : spec.cycleMs;
+
+  const isPaused = externalPaused || internalPaused || lockedPhase !== null;
   const rafRef = useRef<number | null>(null);
   const lastTsRef = useRef<number | null>(null);
 
+  const outfitCutoff = bananaPair.outfitMaxRatio ?? 0.72;
+  const liveStartSrc = useRecoloredStudioImage(
+    bananaPair.startSrc,
+    appearance.skinTone,
+    appearance.outfitColor,
+    outfitCutoff
+  );
+  const liveMidSrc = useRecoloredStudioImage(
+    bananaPair.midSrc,
+    appearance.skinTone,
+    appearance.outfitColor,
+    outfitCutoff
+  );
+  const livePeakSrc = useRecoloredStudioImage(
+    bananaPair.peakSrc,
+    appearance.skinTone,
+    appearance.outfitColor,
+    outfitCutoff
+  );
+
   useEffect(() => {
     setProgress(0);
+    setBananaImgFailed(false);
+    setLockedPhase(null);
     lastTsRef.current = null;
   }, [animationId]);
+
+  useEffect(() => {
+    setBananaImgFailed(false);
+  }, [appearance.bodyType]);
 
   useEffect(() => {
     if (isPaused) {
@@ -1322,7 +1730,7 @@ export function ExerciseAnimator({
     const tick = (now: number) => {
       if (lastTsRef.current !== null) {
         const dt = Math.min(64, now - lastTsRef.current);
-        setProgress((prev) => (prev + (dt * speed) / spec.cycleMs) % 1);
+        setProgress((prev) => (prev + (dt * speed) / effectiveCycleMs) % 1);
       }
       lastTsRef.current = now;
       rafRef.current = window.requestAnimationFrame(tick);
@@ -1333,7 +1741,7 @@ export function ExerciseAnimator({
       if (rafRef.current !== null) window.cancelAnimationFrame(rafRef.current);
       lastTsRef.current = null;
     };
-  }, [isPaused, speed, spec.cycleMs]);
+  }, [isPaused, speed, effectiveCycleMs]);
 
   const { pose, phase } = useMemo(
     () => samplePose(spec.keyframes, progress),
@@ -1356,90 +1764,333 @@ export function ExerciseAnimator({
     [pose.shoulder, pose.hip, appearance.bodyType, pose.facing]
   );
 
+  const primaryZone = spec.activeZones[0];
   const hasZone = (zone: MuscleZone) => spec.activeZones.includes(zone);
+  const isPrimaryZone = (zone: MuscleZone) => zone === primaryZone;
 
-  const thighRStart = isMale ? 10.6 : 10.4;
-  const thighREnd = isMale ? 6.6 : 5.8;
-  const calfRStart = isMale ? 6.4 : 5.6;
+  const thighRStart = isMale ? 10.6 : 10.3;
+  const thighREnd = isMale ? 6.5 : 5.7;
+  const calfRStart = isMale ? 6.3 : 5.5;
   const calfREnd = isMale ? 3.8 : 3.2;
-  const upperArmStart = isMale ? 7.0 : 5.3;
-  const upperArmEnd = isMale ? 5.2 : 4.1;
-  const forearmStart = isMale ? 5.1 : 4.0;
+  const upperArmStart = isMale ? 7.1 : 5.3;
+  const upperArmEnd = isMale ? 5.2 : 4.0;
+  const forearmStart = isMale ? 5.0 : 3.9;
   const forearmEnd = isMale ? 3.4 : 2.8;
 
-  const headDx = pose.head.x - pose.neck.x;
-  const headDy = pose.head.y - pose.neck.y;
-  const headLen = Math.hypot(headDx, headDy) || 1;
-  const hUx = headDx / headLen;
-  const hUy = headDy / headLen;
-  const ponySway = Math.sin(progress * Math.PI * 2) * 3.8;
-  const backHeadX = pose.head.x - pose.facing * 8.6 - hUx * 1.8;
-  const backHeadY = pose.head.y - hUy * 1.4;
+  // Spine-aligned head angle & front-consistent flip so face stays anatomically oriented in upright, prone & supine poses
+  const neckToHeadX = pose.head.x - pose.neck.x;
+  const neckToHeadY = pose.head.y - pose.neck.y;
+  const neckLen = Math.hypot(neckToHeadX, neckToHeadY) || 1;
+  const headUx = neckToHeadX / neckLen;
+  const headUy = neckToHeadY / neckLen;
+  const rawHeadRad = Math.atan2(headUy, headUx) + Math.PI / 2;
+  const headAngleDeg = (rawHeadRad * 180) / Math.PI;
+  const headNoseDotFront = -headUy * torso.fx + headUx * torso.fy;
+  const headFlipX = headNoseDotFront >= 0 ? 1 : -1;
+  const ponySway = Math.sin(progress * Math.PI * 2) * 3.4;
 
-  const pulseOpacity = 0.28 + 0.3 * Math.sin(progress * Math.PI * 2);
+  // Smooth anatomical pulsing synced with movement cycle
+  const exertionWave = 0.5 + 0.5 * Math.sin(progress * Math.PI * 2 - Math.PI / 2);
+  const primaryFillOpacity = 0.52 + exertionWave * 0.30;
+  const secondaryFillOpacity = 0.34 + exertionWave * 0.22;
 
-  const sleeveMidF = lerpPt(pose.shoulder, pose.elbowF, 0.48);
-  const sleeveMidB = lerpPt(pose.shoulder, pose.elbowB, 0.48);
+  const sleeveMidF = lerpPt(pose.shoulder, pose.elbowF, 0.46);
+  const sleeveMidB = lerpPt(pose.shoulder, pose.elbowB, 0.46);
   const shortsMidF = lerpPt(pose.hip, pose.kneeF, 0.52);
   const shortsMidB = lerpPt(pose.hip, pose.kneeB, 0.52);
+  const sockMidF = lerpPt(pose.kneeF, pose.ankleF, 0.80);
 
   const shoeF = buildTrainerShoe(pose.ankleF, pose.toeF);
   const shoeB = buildTrainerShoe(pose.ankleB, pose.toeB);
 
+  // Sculpted limb muscle patches for legs (quads/hams) & arms (delts/biceps/triceps)
+  const legMuscleF = buildLimbMusclePatch(
+    pose.hip,
+    pose.kneeF,
+    0.10,
+    0.88,
+    thighRStart * 0.96,
+    thighRStart * 0.72
+  );
+  const armMuscleF = buildLimbMusclePatch(
+    pose.shoulder,
+    pose.elbowF,
+    0.06,
+    0.88,
+    upperArmStart * 0.96,
+    upperArmStart * 0.84
+  );
+
+  // Anchor points for precision full-screen anatomical callouts
+  const zoneAnchors: Record<MuscleZone, Point> = {
+    chest: torso.chestPt,
+    back: torso.backPt,
+    core: torso.corePt,
+    hips: torso.hipsPt,
+    legs: legMuscleF.center,
+    arms: armMuscleF.center,
+  };
+
   const skinGradId = `skin-${uid}`;
+  const headGradId = `head-${uid}`;
   const topGradId = `top-${uid}`;
   const hairGradId = `hair-${uid}`;
-  const glowId = `glow-${uid}`;
+  const bottomGradId = `bot-${uid}`;
+  const primaryMuscleGradId = `pmusc-${uid}`;
+  const secondaryMuscleGradId = `smusc-${uid}`;
   const spotId = `spot-${uid}`;
+
+  const bodyOutline = '#141712';
+  const muscleRim = (zone: MuscleZone) =>
+    isPrimaryZone(zone) ? '#FFE6D6' : '#FEF3C7';
+  const muscleGrad = (zone: MuscleZone) =>
+    isPrimaryZone(zone)
+      ? `url(#${primaryMuscleGradId})`
+      : `url(#${secondaryMuscleGradId})`;
+  const muscleOpacity = (zone: MuscleZone) =>
+    isPrimaryZone(zone) ? primaryFillOpacity : secondaryFillOpacity;
+
+  // Calm 3-frame Studio transition (Start -> Mid -> Peak -> Mid -> Start)
+  const autoBlends = computeThreeFrameBlends(progress);
+  const midBlend =
+    lockedPhase === 'start'
+      ? 0
+      : lockedPhase === 'mid' || lockedPhase === 'peak'
+      ? 1
+      : autoBlends.midBlend;
+  const peakBlend =
+    lockedPhase === 'peak'
+      ? 1
+      : lockedPhase === 'start' || lockedPhase === 'mid'
+      ? 0
+      : autoBlends.peakBlend;
+  const activeStage: 'start' | 'mid' | 'peak' = lockedPhase ?? autoBlends.stage;
+
+  const handleSelectPhase = (target: 'start' | 'mid' | 'peak') => {
+    if (lockedPhase === target) {
+      // Tap active locked phase again to resume smooth auto-loop
+      setLockedPhase(null);
+      setInternalPaused(false);
+      return;
+    }
+    setLockedPhase(target);
+    setInternalPaused(false);
+    setProgress(target === 'start' ? 0.1 : target === 'mid' ? 0.39 : 0.66);
+  };
+
+  const captionText =
+    activeView === 'banana'
+      ? activeStage === 'peak'
+        ? bananaPair.peakLabel[lang]
+        : activeStage === 'mid'
+        ? bananaPair.midLabel[lang]
+        : bananaPair.startLabel[lang]
+      : phase[lang];
 
   return (
     <div
       className={`w-full flex flex-col ${fillContainer ? 'h-full min-h-0' : ''}`}
     >
       <div
-        className={`relative w-full overflow-hidden bg-[#ECEEE8] dark:bg-[#0D100C] ${
+        className={`relative w-full overflow-hidden bg-[#0D100C] ${
           fillContainer
             ? 'flex-1 min-h-0 rounded-none border-0'
             : 'aspect-[16/9] rounded-xl border border-black/10 dark:border-white/[0.08]'
         }`}
       >
+        {/* Top Stage Bar: Target Muscle Legend (Left) + Studio / 2D Schema Toggle (Right) */}
+        <div className="absolute top-2 left-2.5 right-2.5 z-10 flex items-start justify-between gap-2 pointer-events-none">
+          {showMuscles ? (
+            <div className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1 px-2.5 py-1 rounded-md bg-[#11140F]/92 border border-white/12">
+              {spec.activeZones.map((zone, idx) => (
+                <span
+                  key={zone}
+                  className="inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-semibold text-[#F4F5F0]"
+                >
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{
+                      backgroundColor: idx === 0 ? '#FF4D00' : '#F59E0B',
+                    }}
+                  />
+                  <span>{MUSCLE_LABELS[zone][lang]}</span>
+                  {idx === 0 && fillContainer && (
+                    <span className="text-[9px] uppercase tracking-wider text-[#FF8A50] font-bold">
+                      {lang === 'nl' ? 'Primair' : 'Primary'}
+                    </span>
+                  )}
+                </span>
+              ))}
+            </div>
+          ) : (
+            <div />
+          )}
+
+          {allowStudioToggle && (
+            <div className="pointer-events-auto inline-flex items-center p-0.5 rounded-md bg-[#11140F]/94 border border-white/15 shrink-0">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setBananaImgFailed(false);
+                  setViewMode('banana');
+                }}
+                className={`px-2 py-0.5 rounded text-[10px] sm:text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1 ${
+                  activeView === 'banana'
+                    ? 'bg-[#EA580C] text-white'
+                    : 'text-[#C8CEC2] hover:text-white'
+                }`}
+              >
+                <Camera className="w-2.5 h-2.5" />
+                <span>Studio</span>
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setViewMode('2d');
+                }}
+                className={`px-2 py-0.5 rounded text-[10px] sm:text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1 ${
+                  activeView === '2d'
+                    ? 'bg-[#EA580C] text-white'
+                    : 'text-[#C8CEC2] hover:text-white'
+                }`}
+              >
+                <Layers className="w-2.5 h-2.5" />
+                <span>Schema</span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Primary Player: 3-Frame Nano Banana Studio Athlete with Live Outfit/Skin Recoloring */}
+        {activeView === 'banana' ? (
+          <div className="w-full h-full relative bg-[#0D100C] overflow-hidden">
+            <img
+              src={liveStartSrc}
+              alt={bananaPair.startLabel[lang]}
+              referrerPolicy="no-referrer"
+              onError={() => {
+                setBananaImgFailed(true);
+                setViewMode('2d');
+              }}
+              className={`absolute inset-0 w-full h-full object-center ${
+                fillContainer ? 'object-contain sm:object-cover' : 'object-cover'
+              } ${bananaPair.mirrorStart ? '-scale-x-100' : ''}`}
+            />
+            <img
+              src={liveMidSrc}
+              alt={bananaPair.midLabel[lang]}
+              referrerPolicy="no-referrer"
+              onError={() => {
+                setBananaImgFailed(true);
+                setViewMode('2d');
+              }}
+              className={`absolute inset-0 w-full h-full object-center will-change-[opacity] ${
+                fillContainer ? 'object-contain sm:object-cover' : 'object-cover'
+              }`}
+              style={{ opacity: midBlend }}
+            />
+            <img
+              src={livePeakSrc}
+              alt={bananaPair.peakLabel[lang]}
+              referrerPolicy="no-referrer"
+              onError={() => {
+                setBananaImgFailed(true);
+                setViewMode('2d');
+              }}
+              className={`absolute inset-0 w-full h-full object-center will-change-[opacity] ${
+                fillContainer ? 'object-contain sm:object-cover' : 'object-cover'
+              }`}
+              style={{ opacity: peakBlend }}
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/72 via-transparent to-black/25 pointer-events-none" />
+
+            {/* Interactive 1-Tap Start / Mid / Peak Phase Stepper */}
+            <div className="absolute right-2.5 bottom-9 z-10 pointer-events-auto inline-flex items-center p-0.5 rounded-md bg-[#11140F]/92 border border-white/14">
+              {(
+                [
+                  { id: 'start', nl: 'Start', en: 'Start' },
+                  { id: 'mid', nl: 'Mid', en: 'Mid' },
+                  { id: 'peak', nl: 'Piek', en: 'Peak' },
+                ] as const
+              ).map((step) => (
+                <button
+                  key={step.id}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleSelectPhase(step.id);
+                  }}
+                  className={`px-2 py-0.5 rounded text-[10px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    lockedPhase === step.id
+                      ? 'bg-[#EA580C] text-white'
+                      : lockedPhase === null && activeStage === step.id
+                      ? 'bg-[#4A5D3F] text-white'
+                      : 'text-[#C2C8BC] hover:text-white'
+                  }`}
+                >
+                  {step[lang]}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
         <svg
           viewBox="0 0 320 180"
           preserveAspectRatio="xMidYMid meet"
-          className="w-full h-full block"
+          className="w-full h-full block bg-[#ECEEE8] dark:bg-[#0D100C]"
           role="img"
           aria-label={phase[lang]}
         >
           <defs>
-            <radialGradient id={spotId} cx="50%" cy="44%" r="58%">
-              <stop offset="0%" stopColor="#647D55" stopOpacity="0.16" />
+            <radialGradient id={spotId} cx="50%" cy="46%" r="56%">
+              <stop offset="0%" stopColor="#647D55" stopOpacity="0.14" />
               <stop offset="100%" stopColor="#000000" stopOpacity="0" />
             </radialGradient>
-            <linearGradient id={skinGradId} x1="0" y1="0" x2="0.4" y2="1">
+            <linearGradient id={skinGradId} x1="0.1" y1="0" x2="0.7" y2="1">
+              <stop offset="0%" stopColor={skin.light} />
+              <stop offset="52%" stopColor={skin.mid} />
+              <stop offset="100%" stopColor={skin.shadow} />
+            </linearGradient>
+            <radialGradient id={headGradId} cx="64%" cy="32%" r="68%">
               <stop offset="0%" stopColor={skin.light} />
               <stop offset="55%" stopColor={skin.mid} />
               <stop offset="100%" stopColor={skin.shadow} />
-            </linearGradient>
-            <linearGradient id={topGradId} x1="0" y1="0" x2="0.3" y2="1">
+            </radialGradient>
+            <linearGradient id={topGradId} x1="0" y1="0" x2="0.4" y2="1">
               <stop offset="0%" stopColor={outfit.topLight} />
-              <stop offset="50%" stopColor={outfit.topMain} />
+              <stop offset="52%" stopColor={outfit.topMain} />
               <stop offset="100%" stopColor={outfit.topDark} />
             </linearGradient>
-            <linearGradient id={hairGradId} x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id={bottomGradId} x1="0" y1="0" x2="0.4" y2="1">
+              <stop offset="0%" stopColor="#353B31" />
+              <stop offset="50%" stopColor={outfit.bottomMain} />
+              <stop offset="100%" stopColor={outfit.bottomBack} />
+            </linearGradient>
+            <linearGradient id={hairGradId} x1="0.2" y1="0" x2="0.1" y2="1">
               <stop offset="0%" stopColor={hair.highlight} />
               <stop offset="65%" stopColor={hair.main} />
             </linearGradient>
-            <radialGradient id={glowId} cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#F97316" stopOpacity="0.82" />
-              <stop offset="60%" stopColor="#EA580C" stopOpacity="0.28" />
-              <stop offset="100%" stopColor="#EA580C" stopOpacity="0" />
-            </radialGradient>
+            <linearGradient id={primaryMuscleGradId} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#FF6B1A" />
+              <stop offset="55%" stopColor="#FF3D00" />
+              <stop offset="100%" stopColor="#C22700" />
+            </linearGradient>
+            <linearGradient id={secondaryMuscleGradId} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#FBBF24" />
+              <stop offset="100%" stopColor="#EA580C" />
+            </linearGradient>
           </defs>
 
           <rect x="0" y="0" width="320" height="180" fill={`url(#${spotId})`} />
 
-          {/* Subtle Reference Grid */}
-          <g stroke="currentColor" className="text-black/[0.05] dark:text-white/[0.04]" strokeWidth="0.9">
+          {/* Clean Technical Studio Grid */}
+          <g
+            stroke="currentColor"
+            className="text-black/[0.045] dark:text-white/[0.04]"
+            strokeWidth="0.8"
+          >
             <line x1="0" y1="45" x2="320" y2="45" />
             <line x1="0" y1="90" x2="320" y2="90" />
             <line x1="0" y1="135" x2="320" y2="135" />
@@ -1448,7 +2099,7 @@ export function ExerciseAnimator({
             <line x1="240" y1="0" x2="240" y2="180" />
           </g>
 
-          {/* Floor Line & Realistic Contact Shadow */}
+          {/* Floor Line & Soft Ground Shadow */}
           <line
             x1="20"
             y1="154"
@@ -1460,11 +2111,11 @@ export function ExerciseAnimator({
           />
           <ellipse
             cx={lerp(pose.hip.x, pose.shoulder.x, 0.35)}
-            cy="154"
-            rx="64"
-            ry="3.4"
+            cy="154.5"
+            rx="62"
+            ry="3.6"
             fill="#000000"
-            fillOpacity="0.32"
+            fillOpacity="0.34"
           />
 
           {/* Environment Props */}
@@ -1476,7 +2127,7 @@ export function ExerciseAnimator({
               height="4.5"
               rx="2.2"
               fill="#3F5036"
-              fillOpacity="0.72"
+              fillOpacity="0.78"
             />
           )}
 
@@ -1500,8 +2151,8 @@ export function ExerciseAnimator({
                 x2="272"
                 y2="121"
                 stroke="#EA580C"
-                strokeOpacity="0.7"
-                strokeWidth="1.4"
+                strokeOpacity="0.75"
+                strokeWidth="1.5"
               />
             </g>
           )}
@@ -1530,28 +2181,35 @@ export function ExerciseAnimator({
             </g>
           )}
 
+          {/* Neutral Spine Alignment Guide on Plank */}
           {animationId === 'plank_core' && (
             <line
               x1={pose.shoulder.x}
-              y1={pose.shoulder.y - 14}
+              y1={pose.shoulder.y - 15}
               x2={pose.ankleF.x}
               y2={pose.ankleF.y - 11}
               stroke="#7A9469"
-              strokeOpacity="0.5"
-              strokeWidth="1.1"
+              strokeOpacity="0.65"
+              strokeWidth="1.2"
               strokeDasharray="4 4"
             />
           )}
 
-          {/* LAYER 1: BACK LIMBS */}
-          <g>
+          {/* LAYER 1: FAR (BACK) LIMBS — Dimmed for Clear Left/Right Depth */}
+          <g
+            opacity="0.88"
+            stroke={bodyOutline}
+            strokeOpacity="0.44"
+            strokeWidth="0.8"
+            strokeLinejoin="round"
+          >
             <path
               d={buildSculptedSegment(
                 pose.hip,
                 pose.kneeB,
-                thighRStart * 0.94,
-                thighREnd * 0.94,
-                thighRStart * 1.02,
+                thighRStart * 0.93,
+                thighREnd * 0.93,
+                thighRStart * 1.0,
                 thighRStart * 0.84,
                 0.42
               )}
@@ -1562,9 +2220,9 @@ export function ExerciseAnimator({
                 d={buildSculptedSegment(
                   pose.hip,
                   shortsMidB,
-                  thighRStart * 1.0,
-                  thighREnd * 1.15,
-                  thighRStart * 1.06,
+                  thighRStart * 0.98,
+                  thighREnd * 1.12,
+                  thighRStart * 1.05,
                   thighRStart * 0.9,
                   0.45
                 )}
@@ -1575,24 +2233,24 @@ export function ExerciseAnimator({
               d={buildSculptedSegment(
                 pose.kneeB,
                 pose.ankleB,
-                calfRStart * 0.94,
-                calfREnd * 0.94,
+                calfRStart * 0.92,
+                calfREnd * 0.92,
                 calfRStart * 0.9,
                 calfRStart * 1.12,
                 0.35
               )}
               fill={isMale ? skin.back : outfit.bottomBack}
             />
-            <path d={shoeB.body} fill="#1C201A" />
+            <path d={shoeB.body} fill="#181C16" />
 
             <path
               d={buildSculptedSegment(
                 pose.shoulder,
                 pose.elbowB,
-                upperArmStart * 0.92,
-                upperArmEnd * 0.92,
-                upperArmStart * 1.02,
-                upperArmStart * 0.88,
+                upperArmStart * 0.90,
+                upperArmEnd * 0.90,
+                upperArmStart * 1.0,
+                upperArmStart * 0.86,
                 0.42
               )}
               fill={skin.back}
@@ -1602,10 +2260,10 @@ export function ExerciseAnimator({
                 d={buildSculptedSegment(
                   pose.shoulder,
                   sleeveMidB,
-                  upperArmStart * 1.02,
-                  upperArmEnd * 1.06,
-                  upperArmStart * 1.08,
-                  upperArmStart * 0.94,
+                  upperArmStart * 1.0,
+                  upperArmEnd * 1.04,
+                  upperArmStart * 1.06,
+                  upperArmStart * 0.92,
                   0.48
                 )}
                 fill={outfit.topDark}
@@ -1615,126 +2273,312 @@ export function ExerciseAnimator({
               d={buildSculptedSegment(
                 pose.elbowB,
                 pose.handB,
-                forearmStart * 0.92,
-                forearmEnd * 0.92,
-                forearmStart * 1.02,
-                forearmStart * 0.85,
+                forearmStart * 0.90,
+                forearmEnd * 0.90,
+                forearmStart * 1.0,
+                forearmStart * 0.84,
                 0.32
               )}
               fill={skin.back}
             />
-            <circle cx={pose.handB.x} cy={pose.handB.y} r={isMale ? 4.0 : 3.4} fill={skin.back} />
+            <path
+              d={buildSculptedHand(pose.elbowB, pose.handB, isMale ? 0.92 : 0.78)}
+              fill={skin.back}
+            />
           </g>
 
-          {/* LAYER 2: SCULPTED HUMAN TORSO, NECK & RELATABLE HEAD */}
+          {/* LAYER 2: SCULPTED ATHLETIC TORSO, NECK & 3D-LIT PROPORTIONAL HEAD */}
           <g>
+            {/* Sleek Anatomical Neck & Trapezius Bridge */}
             <path
               d={buildSculptedSegment(
                 pose.shoulder,
                 pose.head,
-                isMale ? 5.8 : 4.5,
-                isMale ? 5.0 : 4.0,
-                isMale ? 5.4 : 4.2,
-                isMale ? 5.4 : 4.2,
-                0.5
+                isMale ? 4.9 : 3.8,
+                isMale ? 3.8 : 3.1,
+                isMale ? 4.5 : 3.5,
+                isMale ? 4.4 : 3.4,
+                0.48
               )}
               fill={`url(#${skinGradId})`}
+              stroke={bodyOutline}
+              strokeOpacity="0.54"
+              strokeWidth="0.88"
+              strokeLinejoin="round"
             />
 
-            <path d={torso.fullBody} fill={`url(#${skinGradId})`} />
+            {/* Full Torso Base + Performance Garments */}
+            <path
+              d={torso.fullBody}
+              fill={`url(#${skinGradId})`}
+              stroke={bodyOutline}
+              strokeOpacity="0.6"
+              strokeWidth="0.95"
+              strokeLinejoin="round"
+            />
             <path
               d={torso.topGarment}
               fill={`url(#${topGradId})`}
-              stroke={outfit.topLight}
-              strokeOpacity="0.45"
-              strokeWidth="0.85"
+              stroke={bodyOutline}
+              strokeOpacity="0.56"
+              strokeWidth="0.9"
+              strokeLinejoin="round"
             />
             <path
               d={torso.bottomGarment}
-              fill={outfit.bottomMain}
-              stroke="#465041"
-              strokeOpacity="0.4"
-              strokeWidth="0.8"
+              fill={`url(#${bottomGradId})`}
+              stroke={bodyOutline}
+              strokeOpacity="0.56"
+              strokeWidth="0.9"
+              strokeLinejoin="round"
             />
-
-            {/* Female Ponytail with Dynamic Motion */}
-            {!isMale && (
-              <path
-                d={`M ${backHeadX.toFixed(1)} ${backHeadY.toFixed(1)} Q ${(
-                  backHeadX -
-                  pose.facing * 12
-                ).toFixed(1)} ${(backHeadY + 4 + ponySway).toFixed(1)} ${(
-                  backHeadX -
-                  pose.facing * 16.5
-                ).toFixed(1)} ${(backHeadY + 14 + ponySway).toFixed(1)} Q ${(
-                  backHeadX -
-                  pose.facing * 7.5
-                ).toFixed(1)} ${(backHeadY + 11 + ponySway * 0.6).toFixed(1)} ${backHeadX.toFixed(1)} ${(backHeadY + 3.2).toFixed(1)} Z`}
-                fill={`url(#${hairGradId})`}
-              />
-            )}
-
-            {/* Sculpted Head with Jawline & Facial Profile */}
-            <ellipse
-              cx={pose.head.x}
-              cy={pose.head.y}
-              rx={isMale ? 10.2 : 9.3}
-              ry={isMale ? 10.8 : 10.0}
-              fill={`url(#${skinGradId})`}
-              stroke={skin.shadow}
-              strokeWidth="0.85"
-            />
-            {/* Nose + Chin Profile */}
-            <path
-              d={`M ${(pose.head.x + pose.facing * (isMale ? 8.8 : 8.0)).toFixed(1)} ${(pose.head.y - 1.5).toFixed(1)} L ${(pose.head.x + pose.facing * (isMale ? 11.4 : 10.3)).toFixed(1)} ${(pose.head.y + 1.2).toFixed(1)} L ${(pose.head.x + pose.facing * (isMale ? 8.8 : 8.0)).toFixed(1)} ${(pose.head.y + 2.8).toFixed(1)}`}
-              fill={skin.mid}
-            />
-            {/* Subtle Eye & Brow */}
-            <circle
-              cx={pose.head.x + pose.facing * (isMale ? 5.6 : 5.1)}
-              cy={pose.head.y - 1.4}
-              r="1.15"
-              fill="#1E1A17"
-            />
+            {/* Athletic Waistband Accent */}
             <line
-              x1={pose.head.x + pose.facing * (isMale ? 4.0 : 3.7)}
-              y1={pose.head.y - 3.6}
-              x2={pose.head.x + pose.facing * (isMale ? 7.0 : 6.4)}
-              y2={pose.head.y - 3.3}
-              stroke={hair.main}
-              strokeWidth="1.2"
+              x1={torso.waistBandL.x}
+              y1={torso.waistBandL.y}
+              x2={torso.waistBandR.x}
+              y2={torso.waistBandR.y}
+              stroke="#EA580C"
+              strokeOpacity="0.7"
+              strokeWidth="1.4"
               strokeLinecap="round"
             />
-            {/* Subtle Ear */}
-            <ellipse
-              cx={pose.head.x - pose.facing * 1.4}
-              cy={pose.head.y + 0.8}
-              rx="1.8"
-              ry="2.6"
-              fill={skin.shadow}
-            />
 
-            {/* Styled Hair Crown */}
-            <path
-              d={
-                isMale
-                  ? `M ${(pose.head.x - pose.facing * 9.8).toFixed(1)} ${(pose.head.y + 1.4).toFixed(1)} A 10.4 10.6 0 0 ${pose.facing === 1 ? 1 : 0} ${(pose.head.x + pose.facing * 8.2).toFixed(1)} ${(pose.head.y - 6.6).toFixed(1)} Q ${(pose.head.x - pose.facing * 1.5).toFixed(1)} ${(pose.head.y - 4.2).toFixed(1)} ${(pose.head.x - pose.facing * 9.8).toFixed(1)} ${(pose.head.y + 1.4).toFixed(1)} Z`
-                  : `M ${(pose.head.x - pose.facing * 9.5).toFixed(1)} ${(pose.head.y + 2.8).toFixed(1)} A 9.8 10.2 0 0 ${pose.facing === 1 ? 1 : 0} ${(pose.head.x + pose.facing * 7.8).toFixed(1)} ${(pose.head.y - 5.4).toFixed(1)} Q ${(pose.head.x - pose.facing * 1.6).toFixed(1)} ${(pose.head.y - 3.0).toFixed(1)} ${(pose.head.x - pose.facing * 9.5).toFixed(1)} ${(pose.head.y + 2.8).toFixed(1)} Z`
-              }
-              fill={`url(#${hairGradId})`}
-            />
-            {!isMale && (
-              <circle
-                cx={backHeadX}
-                cy={backHeadY + 1.6}
-                r="2.2"
-                fill="#EA580C"
+            {/* 3D-LIT SCULPTED ARCHITECTURAL HUMAN HEAD (Realistic Adult 7.8-Head Scale) */}
+            <g
+              transform={`translate(${pose.head.x.toFixed(1)}, ${pose.head.y.toFixed(1)}) rotate(${headAngleDeg.toFixed(1)}) scale(${headFlipX}, 1)`}
+            >
+              {/* Female High Athletic Ponytail (Behind Cranium) */}
+              {!isMale && (
+                <path
+                  d={`M -5.6 -2.6 C -10.8 -4.0 -14.2 ${(1.6 + ponySway * 0.55).toFixed(1)} -14.8 ${(9.2 + ponySway * 0.85).toFixed(1)} C -11.4 ${(7.2 + ponySway * 0.45).toFixed(1)} -9.2 ${(3.4 + ponySway * 0.2).toFixed(1)} -5.4 0.8 Z`}
+                  fill={`url(#${hairGradId})`}
+                  stroke={bodyOutline}
+                  strokeOpacity="0.55"
+                  strokeWidth="0.78"
+                  strokeLinejoin="round"
+                />
+              )}
+
+              {/* Sculpted Cranium & Clean Architectural Side Profile (Zero Cartoon Features) */}
+              <path
+                d={
+                  isMale
+                    ? 'M -6.3 -2.2 C -6.9 -7.4 -1.6 -9.4 3.4 -8.2 C 6.2 -7.4 7.0 -4.8 7.0 -2.4 C 7.2 -1.0 8.1 0.1 7.6 1.2 C 7.2 1.8 6.8 2.4 6.6 3.5 C 6.2 5.4 4.3 7.2 1.2 7.5 C -2.8 7.8 -5.9 5.2 -6.4 1.4 Z'
+                    : 'M -5.8 -2.1 C -6.4 -7.0 -1.4 -8.8 3.1 -7.6 C 5.7 -6.9 6.5 -4.4 6.5 -2.2 C 6.6 -0.9 7.4 0.0 7.0 1.0 C 6.6 1.6 6.2 2.2 6.0 3.2 C 5.5 5.0 3.8 6.6 0.9 6.9 C -2.6 7.2 -5.4 4.8 -5.9 1.2 Z'
+                }
+                fill={`url(#${headGradId})`}
+                stroke={bodyOutline}
+                strokeOpacity="0.62"
+                strokeWidth="0.88"
+                strokeLinejoin="round"
               />
+
+              {/* Subtle 3D Brow/Cheekbone Plane & Jawline Contour */}
+              <path
+                d={
+                  isMale
+                    ? 'M -2.2 4.9 Q 1.6 6.2 4.8 4.9'
+                    : 'M -1.9 4.5 Q 1.4 5.6 4.2 4.5'
+                }
+                fill="none"
+                stroke={skin.shadow}
+                strokeOpacity="0.52"
+                strokeWidth="0.75"
+                strokeLinecap="round"
+              />
+              <path
+                d={
+                  isMale
+                    ? 'M 1.4 -6.6 C 4.2 -6.2 5.6 -4.6 5.9 -2.5'
+                    : 'M 1.2 -6.2 C 3.8 -5.8 5.1 -4.2 5.4 -2.3'
+                }
+                fill="none"
+                stroke="#FFFFFF"
+                strokeOpacity="0.22"
+                strokeWidth="0.75"
+                strokeLinecap="round"
+              />
+
+              {/* Sculpted Athletic Hairline & Tactical Fade / Sleek Crown */}
+              <path
+                d={
+                  isMale
+                    ? 'M -6.7 0.2 C -7.4 -5.4 -4.0 -9.5 1.8 -9.3 C 4.8 -9.2 6.8 -7.4 6.7 -5.2 C 4.6 -6.1 1.6 -6.2 -1.2 -5.0 C -3.2 -4.2 -4.1 -1.8 -4.8 0.5 Z'
+                    : 'M -6.3 0.8 C -7.0 -5.0 -3.8 -9.0 1.6 -8.8 C 4.6 -8.7 6.3 -6.8 6.2 -4.8 C 4.2 -5.6 1.2 -5.6 -1.5 -4.3 C -3.4 -3.4 -4.2 -1.0 -4.8 1.2 Z'
+                }
+                fill={`url(#${hairGradId})`}
+                stroke={bodyOutline}
+                strokeOpacity="0.54"
+                strokeWidth="0.78"
+                strokeLinejoin="round"
+              />
+
+              {/* Subtle Ponytail Tie (Female) */}
+              {!isMale && (
+                <rect
+                  x="-7.1"
+                  y="-3.3"
+                  width="2.0"
+                  height="3.4"
+                  rx="1.0"
+                  fill="#EA580C"
+                  stroke={bodyOutline}
+                  strokeOpacity="0.48"
+                  strokeWidth="0.5"
+                />
+              )}
+            </g>
+
+            {/* TORSO ANATOMICAL MUSCLE-GROUP OVERLAYS (Crisp Small Rim + Dark Contour) */}
+            {showMuscles && (
+              <g pointerEvents="none">
+                {hasZone('chest') && (
+                  <g>
+                    <path
+                      d={torso.chestMuscle}
+                      fill="none"
+                      stroke={bodyOutline}
+                      strokeOpacity="0.72"
+                      strokeWidth="1.9"
+                      strokeLinejoin="round"
+                    />
+                    <path
+                      d={torso.chestMuscle}
+                      fill={muscleGrad('chest')}
+                      fillOpacity={muscleOpacity('chest')}
+                      stroke={muscleRim('chest')}
+                      strokeOpacity="0.94"
+                      strokeWidth="0.95"
+                      strokeLinejoin="round"
+                    />
+                    {torso.chestFibers.map(([p0, p1], i) => (
+                      <line
+                        key={i}
+                        x1={p0.x}
+                        y1={p0.y}
+                        x2={p1.x}
+                        y2={p1.y}
+                        stroke="#FFF4EB"
+                        strokeOpacity="0.58"
+                        strokeWidth="0.7"
+                        strokeLinecap="round"
+                      />
+                    ))}
+                  </g>
+                )}
+
+                {hasZone('back') && (
+                  <g>
+                    <path
+                      d={torso.backMuscle}
+                      fill="none"
+                      stroke={bodyOutline}
+                      strokeOpacity="0.72"
+                      strokeWidth="1.9"
+                      strokeLinejoin="round"
+                    />
+                    <path
+                      d={torso.backMuscle}
+                      fill={muscleGrad('back')}
+                      fillOpacity={muscleOpacity('back')}
+                      stroke={muscleRim('back')}
+                      strokeOpacity="0.94"
+                      strokeWidth="0.95"
+                      strokeLinejoin="round"
+                    />
+                    {torso.backFibers.map(([p0, p1], i) => (
+                      <line
+                        key={i}
+                        x1={p0.x}
+                        y1={p0.y}
+                        x2={p1.x}
+                        y2={p1.y}
+                        stroke="#FFF4EB"
+                        strokeOpacity="0.56"
+                        strokeWidth="0.75"
+                        strokeLinecap="round"
+                      />
+                    ))}
+                  </g>
+                )}
+
+                {hasZone('core') && (
+                  <g>
+                    <path
+                      d={torso.coreMuscle}
+                      fill="none"
+                      stroke={bodyOutline}
+                      strokeOpacity="0.72"
+                      strokeWidth="1.9"
+                      strokeLinejoin="round"
+                    />
+                    <path
+                      d={torso.coreMuscle}
+                      fill={muscleGrad('core')}
+                      fillOpacity={muscleOpacity('core')}
+                      stroke={muscleRim('core')}
+                      strokeOpacity="0.94"
+                      strokeWidth="0.95"
+                      strokeLinejoin="round"
+                    />
+                    {torso.coreSegments.map(([p0, p1], i) => (
+                      <line
+                        key={i}
+                        x1={p0.x}
+                        y1={p0.y}
+                        x2={p1.x}
+                        y2={p1.y}
+                        stroke="#FFF4EB"
+                        strokeOpacity="0.58"
+                        strokeWidth="0.75"
+                        strokeLinecap="round"
+                      />
+                    ))}
+                  </g>
+                )}
+
+                {hasZone('hips') && (
+                  <g>
+                    <path
+                      d={torso.hipsMuscle}
+                      fill="none"
+                      stroke={bodyOutline}
+                      strokeOpacity="0.72"
+                      strokeWidth="1.9"
+                      strokeLinejoin="round"
+                    />
+                    <path
+                      d={torso.hipsMuscle}
+                      fill={muscleGrad('hips')}
+                      fillOpacity={muscleOpacity('hips')}
+                      stroke={muscleRim('hips')}
+                      strokeOpacity="0.94"
+                      strokeWidth="0.95"
+                      strokeLinejoin="round"
+                    />
+                    {torso.hipFibers.map(([p0, p1], i) => (
+                      <line
+                        key={i}
+                        x1={p0.x}
+                        y1={p0.y}
+                        x2={p1.x}
+                        y2={p1.y}
+                        stroke="#FFF4EB"
+                        strokeOpacity="0.52"
+                        strokeWidth="0.7"
+                        strokeLinecap="round"
+                      />
+                    ))}
+                  </g>
+                )}
+              </g>
             )}
           </g>
 
-          {/* LAYER 3: NEAR (FRONT) LIMBS & TRAINER */}
+          {/* LAYER 3: NEAR (FRONT) LIMBS, ANATOMICAL BLENDS & CROSS-TRAINER */}
           <g>
+            {/* Front Thigh */}
             <path
               d={buildSculptedSegment(
                 pose.hip,
@@ -1745,28 +2589,40 @@ export function ExerciseAnimator({
                 thighRStart * 0.88,
                 0.42
               )}
-              fill={isMale ? `url(#${skinGradId})` : outfit.bottomMain}
-              stroke={isMale ? skin.shadow : '#3B4437'}
-              strokeOpacity="0.45"
-              strokeWidth="0.75"
+              fill={isMale ? `url(#${skinGradId})` : `url(#${bottomGradId})`}
+              stroke={bodyOutline}
+              strokeOpacity="0.58"
+              strokeWidth="0.95"
+              strokeLinejoin="round"
             />
             {isMale && (
               <path
                 d={buildSculptedSegment(
                   pose.hip,
                   shortsMidF,
-                  thighRStart * 1.06,
-                  thighREnd * 1.24,
+                  thighRStart * 1.05,
+                  thighREnd * 1.22,
                   thighRStart * 1.12,
                   thighRStart * 0.94,
                   0.46
                 )}
-                fill={outfit.bottomMain}
-                stroke="#454F40"
-                strokeOpacity="0.55"
-                strokeWidth="0.8"
+                fill={`url(#${bottomGradId})`}
+                stroke={bodyOutline}
+                strokeOpacity="0.58"
+                strokeWidth="0.92"
+                strokeLinejoin="round"
               />
             )}
+
+            {/* Smooth Knee Joint Blend */}
+            <circle
+              cx={pose.kneeF.x}
+              cy={pose.kneeF.y}
+              r={thighREnd * 0.94}
+              fill={isMale ? skin.mid : outfit.bottomMain}
+            />
+
+            {/* Front Calf + Athletic Sock */}
             <path
               d={buildSculptedSegment(
                 pose.kneeF,
@@ -1777,30 +2633,83 @@ export function ExerciseAnimator({
                 calfRStart * 1.18,
                 0.34
               )}
-              fill={isMale ? `url(#${skinGradId})` : outfit.bottomMain}
-              stroke={isMale ? skin.shadow : '#3B4437'}
-              strokeOpacity="0.4"
-              strokeWidth="0.75"
+              fill={isMale ? `url(#${skinGradId})` : `url(#${bottomGradId})`}
+              stroke={bodyOutline}
+              strokeOpacity="0.58"
+              strokeWidth="0.95"
+              strokeLinejoin="round"
             />
             <path
+              d={buildSculptedSegment(
+                sockMidF,
+                pose.ankleF,
+                calfREnd * 1.16,
+                calfREnd * 1.04,
+                calfREnd * 1.14,
+                calfREnd * 1.10,
+                0.5
+              )}
+              fill="#DCE0D6"
+              stroke={bodyOutline}
+              strokeOpacity="0.48"
+              strokeWidth="0.75"
+            />
+
+            {/* Front Cross-Trainer Shoe */}
+            <path
               d={shoeF.body}
-              fill="#272C24"
+              fill="#232820"
               stroke="#4C5845"
-              strokeWidth="0.8"
+              strokeWidth="0.85"
+              strokeLinejoin="round"
             />
             <path
               d={shoeF.sole}
-              stroke="#D5DAD0"
-              strokeWidth="1.4"
+              stroke="#E2E6DC"
+              strokeWidth="1.6"
               strokeLinecap="round"
             />
             <circle
               cx={pose.ankleF.x}
               cy={pose.ankleF.y + 1.4}
-              r="2.1"
+              r="2.0"
               fill="#EA580C"
             />
 
+            {/* ACTIVE LEG MUSCLE OVERLAY (Quads / Hamstrings) */}
+            {showMuscles && hasZone('legs') && (
+              <g pointerEvents="none">
+                <path
+                  d={legMuscleF.path}
+                  fill="none"
+                  stroke={bodyOutline}
+                  strokeOpacity="0.72"
+                  strokeWidth="1.9"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d={legMuscleF.path}
+                  fill={muscleGrad('legs')}
+                  fillOpacity={muscleOpacity('legs')}
+                  stroke={muscleRim('legs')}
+                  strokeOpacity="0.94"
+                  strokeWidth="0.95"
+                  strokeLinejoin="round"
+                />
+                <line
+                  x1={legMuscleF.fiber[0].x}
+                  y1={legMuscleF.fiber[0].y}
+                  x2={legMuscleF.fiber[1].x}
+                  y2={legMuscleF.fiber[1].y}
+                  stroke="#FFF4EB"
+                  strokeOpacity="0.58"
+                  strokeWidth="0.8"
+                  strokeLinecap="round"
+                />
+              </g>
+            )}
+
+            {/* Front Upper Arm + Sculpted Deltoid Shoulder Blend */}
             <path
               d={buildSculptedSegment(
                 pose.shoulder,
@@ -1812,27 +2721,47 @@ export function ExerciseAnimator({
                 0.42
               )}
               fill={`url(#${skinGradId})`}
-              stroke={skin.shadow}
-              strokeOpacity="0.45"
-              strokeWidth="0.75"
+              stroke={bodyOutline}
+              strokeOpacity="0.58"
+              strokeWidth="0.95"
+              strokeLinejoin="round"
             />
-            {isMale && (
+            {isMale ? (
               <path
                 d={buildSculptedSegment(
                   pose.shoulder,
                   sleeveMidF,
                   upperArmStart * 1.12,
-                  upperArmEnd * 1.16,
+                  upperArmEnd * 1.14,
                   upperArmStart * 1.16,
                   upperArmStart * 1.0,
                   0.48
                 )}
                 fill={`url(#${topGradId})`}
-                stroke={outfit.topLight}
-                strokeOpacity="0.45"
-                strokeWidth="0.8"
+                stroke={bodyOutline}
+                strokeOpacity="0.58"
+                strokeWidth="0.92"
+                strokeLinejoin="round"
+              />
+            ) : (
+              <circle
+                cx={pose.shoulder.x}
+                cy={pose.shoulder.y}
+                r={upperArmStart * 1.02}
+                fill={`url(#${skinGradId})`}
+                stroke={bodyOutline}
+                strokeOpacity="0.52"
+                strokeWidth="0.85"
               />
             )}
+
+            {/* Smooth Elbow Blend + Forearm + Hand */}
+            <circle
+              cx={pose.elbowF.x}
+              cy={pose.elbowF.y}
+              r={upperArmEnd * 0.92}
+              fill={skin.mid}
+            />
             <path
               d={buildSculptedSegment(
                 pose.elbowF,
@@ -1844,102 +2773,162 @@ export function ExerciseAnimator({
                 0.3
               )}
               fill={`url(#${skinGradId})`}
-              stroke={skin.shadow}
-              strokeOpacity="0.45"
-              strokeWidth="0.75"
+              stroke={bodyOutline}
+              strokeOpacity="0.58"
+              strokeWidth="0.95"
+              strokeLinejoin="round"
             />
-            <ellipse
-              cx={pose.handF.x}
-              cy={pose.handF.y}
-              rx={isMale ? 4.6 : 3.9}
-              ry={isMale ? 3.5 : 3.0}
-              fill={skin.mid}
-              stroke={skin.shadow}
-              strokeWidth="0.7"
+            <path
+              d={buildSculptedHand(pose.elbowF, pose.handF, isMale ? 1.0 : 0.85)}
+              fill={`url(#${skinGradId})`}
+              stroke={bodyOutline}
+              strokeOpacity="0.58"
+              strokeWidth="0.85"
+              strokeLinejoin="round"
             />
+
+            {/* ACTIVE ARM / SHOULDER MUSCLE OVERLAY */}
+            {showMuscles && hasZone('arms') && (
+              <g pointerEvents="none">
+                <path
+                  d={armMuscleF.path}
+                  fill="none"
+                  stroke={bodyOutline}
+                  strokeOpacity="0.72"
+                  strokeWidth="1.9"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d={armMuscleF.path}
+                  fill={muscleGrad('arms')}
+                  fillOpacity={muscleOpacity('arms')}
+                  stroke={muscleRim('arms')}
+                  strokeOpacity="0.94"
+                  strokeWidth="0.95"
+                  strokeLinejoin="round"
+                />
+                <line
+                  x1={armMuscleF.fiber[0].x}
+                  y1={armMuscleF.fiber[0].y}
+                  x2={armMuscleF.fiber[1].x}
+                  y2={armMuscleF.fiber[1].y}
+                  stroke="#FFF4EB"
+                  strokeOpacity="0.58"
+                  strokeWidth="0.75"
+                  strokeLinecap="round"
+                />
+              </g>
+            )}
           </g>
 
           {/* DYNAMIC TACTICAL KETTLEBELL PROP (Anchored to Athlete Hands) */}
-          {spec.prop === 'kettlebell' && (() => {
-            const isSwing = animationId === 'kettlebell_swing';
-            const dx = pose.handF.x - pose.elbowF.x;
-            const dy = pose.handF.y - pose.elbowF.y;
-            const len = Math.hypot(dx, dy) || 1;
-            const ux = isSwing ? dx / len : 0;
-            const uy = isSwing ? dy / len : 1;
-            const bellX = pose.handF.x + ux * (isSwing ? 13.5 : 4.5);
-            const bellY = pose.handF.y + uy * (isSwing ? 13.5 : 10.5);
-            return (
-              <g>
-                {/* Kettlebell Handle Loop */}
-                <path
-                  d={`M ${(pose.handF.x - 5.5).toFixed(1)} ${(pose.handF.y - 1).toFixed(1)} Q ${pose.handF.x.toFixed(1)} ${(pose.handF.y - 6.5).toFixed(1)} ${(pose.handF.x + 5.5).toFixed(1)} ${(pose.handF.y - 1).toFixed(1)} L ${(bellX + 4.5).toFixed(1)} ${(bellY - 3).toFixed(1)} L ${(bellX - 4.5).toFixed(1)} ${(bellY - 3).toFixed(1)} Z`}
-                  fill="none"
-                  stroke="#3A4038"
-                  strokeWidth="2.8"
-                  strokeLinejoin="round"
-                />
-                {/* Matte Cast-Iron Bell */}
-                <circle
-                  cx={bellX}
-                  cy={bellY}
-                  r="9.8"
-                  fill="#1D211C"
-                  stroke="#525B4E"
-                  strokeWidth="1.2"
-                />
-                {/* Tactical Orange Weight Ring */}
-                <path
-                  d={`M ${(bellX - 7.5).toFixed(1)} ${(bellY - 2).toFixed(1)} Q ${bellX.toFixed(1)} ${(bellY + 1.5).toFixed(1)} ${(bellX + 7.5).toFixed(1)} ${(bellY - 2).toFixed(1)}`}
-                  fill="none"
-                  stroke="#EA580C"
-                  strokeWidth="2.1"
-                  strokeLinecap="round"
-                />
-                {/* Metallic Specular Highlight */}
-                <circle
-                  cx={bellX - 3.2}
-                  cy={bellY - 3.6}
-                  r="2.2"
-                  fill="#FFFFFF"
-                  fillOpacity="0.18"
-                />
-              </g>
-            );
-          })()}
+          {spec.prop === 'kettlebell' &&
+            (() => {
+              const isSwing = animationId === 'kettlebell_swing';
+              const dx = pose.handF.x - pose.elbowF.x;
+              const dy = pose.handF.y - pose.elbowF.y;
+              const len = Math.hypot(dx, dy) || 1;
+              const ux = isSwing ? dx / len : 0;
+              const uy = isSwing ? dy / len : 1;
+              const bellX = pose.handF.x + ux * (isSwing ? 13.5 : 4.5);
+              const bellY = pose.handF.y + uy * (isSwing ? 13.5 : 10.5);
+              return (
+                <g>
+                  <path
+                    d={`M ${(pose.handF.x - 5.5).toFixed(1)} ${(pose.handF.y - 1).toFixed(1)} Q ${pose.handF.x.toFixed(1)} ${(pose.handF.y - 6.5).toFixed(1)} ${(pose.handF.x + 5.5).toFixed(1)} ${(pose.handF.y - 1).toFixed(1)} L ${(bellX + 4.5).toFixed(1)} ${(bellY - 3).toFixed(1)} L ${(bellX - 4.5).toFixed(1)} ${(bellY - 3).toFixed(1)} Z`}
+                    fill="none"
+                    stroke="#3A4038"
+                    strokeWidth="2.8"
+                    strokeLinejoin="round"
+                  />
+                  <circle
+                    cx={bellX}
+                    cy={bellY}
+                    r="9.8"
+                    fill="#1D211C"
+                    stroke="#525B4E"
+                    strokeWidth="1.2"
+                  />
+                  <path
+                    d={`M ${(bellX - 7.5).toFixed(1)} ${(bellY - 2).toFixed(1)} Q ${bellX.toFixed(1)} ${(bellY + 1.5).toFixed(1)} ${(bellX + 7.5).toFixed(1)} ${(bellY - 2).toFixed(1)}`}
+                    fill="none"
+                    stroke="#EA580C"
+                    strokeWidth="2.1"
+                    strokeLinecap="round"
+                  />
+                  <circle
+                    cx={bellX - 3.2}
+                    cy={bellY - 3.6}
+                    r="2.2"
+                    fill="#FFFFFF"
+                    fillOpacity="0.18"
+                  />
+                </g>
+              );
+            })()}
 
-          {/* LAYER 4: ACTIVE MUSCLE ACTIVATION GLOW */}
-          <g style={{ opacity: pulseOpacity }} pointerEvents="none">
-            {hasZone('chest') && (
-              <circle cx={torso.chestPt.x} cy={torso.chestPt.y} r="17" fill={`url(#${glowId})`} />
-            )}
-            {hasZone('back') && (
-              <circle cx={torso.backPt.x} cy={torso.backPt.y} r="18" fill={`url(#${glowId})`} />
-            )}
-            {hasZone('core') && (
-              <circle cx={torso.corePt.x} cy={torso.corePt.y} r="18" fill={`url(#${glowId})`} />
-            )}
-            {hasZone('hips') && (
-              <circle cx={pose.hip.x} cy={pose.hip.y} r="19" fill={`url(#${glowId})`} />
-            )}
-            {hasZone('legs') && (
-              <circle
-                cx={lerp(pose.hip.x, pose.kneeF.x, 0.45)}
-                cy={lerp(pose.hip.y, pose.kneeF.y, 0.45)}
-                r="19"
-                fill={`url(#${glowId})`}
-              />
-            )}
-            {hasZone('arms') && (
-              <circle
-                cx={lerp(pose.shoulder.x, pose.elbowF.x, 0.55)}
-                cy={lerp(pose.shoulder.y, pose.elbowF.y, 0.55)}
-                r="14"
-                fill={`url(#${glowId})`}
-              />
-            )}
-          </g>
+          {/* LAYER 4: FULL-SCREEN PRECISION ANATOMICAL CALLOUT POINTERS */}
+          {showMuscles && fillContainer && (
+            <g pointerEvents="none">
+              {spec.activeZones.slice(0, 3).map((zone, idx) => {
+                const anchor = zoneAnchors[zone];
+                const isPrimary = idx === 0;
+                const onRight = idx % 2 === 0;
+                const label = MUSCLE_LABELS[zone][lang];
+                const boxW = Math.min(82, Math.max(52, label.length * 4.1 + 12));
+                const boxX = onRight ? 314 - boxW : 6;
+                const tagY = 44 + idx * 34;
+                const color = isPrimary ? '#FF4D00' : '#F59E0B';
+                const edgeX = onRight ? boxX : boxX + boxW;
+                const elbowX = onRight ? edgeX - 18 : edgeX + 18;
+                return (
+                  <g key={zone}>
+                    <polyline
+                      points={`${anchor.x.toFixed(1)},${anchor.y.toFixed(1)} ${elbowX.toFixed(1)},${tagY.toFixed(1)} ${edgeX.toFixed(1)},${tagY.toFixed(1)}`}
+                      fill="none"
+                      stroke={color}
+                      strokeOpacity="0.86"
+                      strokeWidth={isPrimary ? '1.3' : '0.95'}
+                      strokeDasharray={isPrimary ? undefined : '2.5 2'}
+                    />
+                    <circle
+                      cx={anchor.x}
+                      cy={anchor.y}
+                      r={isPrimary ? 2.8 : 2.1}
+                      fill={color}
+                      stroke="#FFFFFF"
+                      strokeWidth="0.9"
+                    />
+                    <rect
+                      x={boxX}
+                      y={tagY - 8.5}
+                      width={boxW}
+                      height="17"
+                      rx="3.5"
+                      fill="#11140F"
+                      fillOpacity="0.90"
+                      stroke={color}
+                      strokeOpacity="0.88"
+                      strokeWidth="0.85"
+                    />
+                    <text
+                      x={boxX + boxW / 2}
+                      y={tagY + 2.6}
+                      textAnchor="middle"
+                      fill="#F4F5F0"
+                      fontSize="6.5"
+                      fontWeight={isPrimary ? '700' : '600'}
+                      fontFamily="DM Sans, sans-serif"
+                    >
+                      {label}
+                    </text>
+                  </g>
+                );
+              })}
+            </g>
+          )}
         </svg>
+        )}
 
         {/* Live Phase Caption Bar */}
         <div className="absolute inset-x-0 bottom-0 px-3.5 py-1.5 bg-gradient-to-t from-black/80 via-black/45 to-transparent flex items-center justify-between gap-3">
@@ -1948,7 +2937,7 @@ export function ExerciseAnimator({
               fillContainer ? 'text-xs sm:text-sm' : 'text-[10.5px]'
             }`}
           >
-            {phase[lang]}
+            {captionText}
           </span>
           <div className="w-16 sm:w-24 h-1 rounded-full bg-white/20 overflow-hidden shrink-0">
             <div
@@ -1959,13 +2948,20 @@ export function ExerciseAnimator({
         </div>
       </div>
 
-      {/* Controls Bar (Used in Full-Screen View & Figure Customizer) */}
+      {/* Controls Bar (Used in Full-Screen View & Hero Preview) */}
       {showControls && (
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0 px-4 sm:px-0">
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={() => setInternalPaused((p) => !p)}
+              onClick={() => {
+                if (lockedPhase !== null) {
+                  setLockedPhase(null);
+                  setInternalPaused(false);
+                } else {
+                  setInternalPaused((p) => !p);
+                }
+              }}
               className="h-9 px-3 rounded-lg bg-[#E4E7DF] dark:bg-[#1C2119] hover:bg-[#D7DBD1] dark:hover:bg-[#272D22] border border-black/10 dark:border-white/10 text-xs font-semibold text-[#141712] dark:text-[#F3F4F0] flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
             >
               {isPaused ? (
@@ -1982,11 +2978,27 @@ export function ExerciseAnimator({
             </button>
             <button
               type="button"
-              onClick={() => setProgress(0)}
+              onClick={() => {
+                setLockedPhase(null);
+                setInternalPaused(false);
+                setProgress(0);
+              }}
               aria-label={lang === 'nl' ? 'Herstart' : 'Restart'}
               className="h-9 w-9 rounded-lg bg-[#E4E7DF] dark:bg-[#1C2119] hover:bg-[#D7DBD1] dark:hover:bg-[#272D22] border border-black/10 dark:border-white/10 flex items-center justify-center text-[#3A4036] dark:text-[#C2C7BC] cursor-pointer shrink-0"
             >
               <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowMuscles((m) => !m)}
+              className={`h-9 px-3 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                showMuscles
+                  ? 'bg-[#EA580C]/15 border-[#EA580C]/60 text-[#C2410C] dark:text-[#FF8A50]'
+                  : 'bg-[#E4E7DF] dark:bg-[#1C2119] border-black/10 dark:border-white/10 text-[#4C5347] dark:text-[#A6ABA0]'
+              }`}
+            >
+              <Activity className="w-3.5 h-3.5" />
+              <span>{lang === 'nl' ? 'Spieren' : 'Muscles'}</span>
             </button>
           </div>
 

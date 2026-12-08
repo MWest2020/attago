@@ -151,6 +151,7 @@ export function FigureModal({
           animationId={previewAnimationId}
           appearance={appearance}
           lang={lang}
+          allowStudioToggle={false}
         />
 
         {/* Body Type */}
@@ -217,11 +218,14 @@ export function FigureModal({
           </div>
         </div>
 
-        {/* Hair Color */}
+        {/* Hair Color (Applies to 2D Schema view) */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-xs">
             <span className="font-semibold uppercase tracking-wider text-[#4A5D3F] dark:text-[#8AA678]">
-              {m.hairColor}
+              {m.hairColor}{' '}
+              <span className="font-normal normal-case tracking-normal text-[#7A8275] dark:text-[#848C7F]">
+                (Schema)
+              </span>
             </span>
             <span className="text-[#5A6256] dark:text-[#A4ABA0]">
               {HAIR_COLORS[appearance.hairColor].label[lang]}
