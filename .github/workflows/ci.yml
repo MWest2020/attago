@@ -96,6 +96,14 @@ jobs:
           path: dist
       - name: Copy the web build into the Android project
         run: bunx cap sync android
+      # Maven Central answers 429 to busy runner IPs: cache Gradle's downloads, and retry once below
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('android/**/*.gradle', 'android/gradle/wrapper/gradle-wrapper.properties', 'bun.lock') }}
+          restore-keys: gradle-
       - name: Build the signed release APK
         if: env.HAVE_KEY == 'true'
         working-directory: android
@@ -107,9 +115,10 @@ jobs:
           RUN_NUMBER: ${{ github.run_number }}
         run: |
           export ATTAGO_KEYSTORE="$RUNNER_TEMP/attago-release.jks"
+          trap 'rm -f "$ATTAGO_KEYSTORE"' EXIT
           printf '%s' "$KEYSTORE_B64" | base64 -d > "$ATTAGO_KEYSTORE"
-          JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --no-daemon --console=plain -PattagoVersionCode="$RUN_NUMBER" assembleRelease
-          rm -f "$ATTAGO_KEYSTORE"
+          build() { JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --no-daemon --console=plain -PattagoVersionCode="$RUN_NUMBER" assembleRelease; }
+          build || { echo "::warning::Gradle failed, retrying once in 60 s"; sleep 60; build; }
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/attago.apk"
       - name: Build a debug APK (no signing key here)
         if: env.HAVE_KEY != 'true'
@@ -118,12 +127,16 @@ jobs:
           RUN_NUMBER: ${{ github.run_number }}
         run: |
           echo "::notice::No ATTAGO_KEYSTORE_B64 secret: a debug APK, signed with this runner's throwaway key"
-          JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --no-daemon --console=plain -PattagoVersionCode="$RUN_NUMBER" assembleDebug
+          build() { JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --no-daemon --console=plain -PattagoVersionCode="$RUN_NUMBER" assembleDebug; }
+          build || { echo "::warning::Gradle failed, retrying once in 60 s"; sleep 60; build; }
           cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/attago.apk"
       # What was built: the package name, the target SDK, a valid signature, and the only permission
       # INTERNET (no location, camera, contacts or anything a tracking SDK would add).
       - name: Check the APK
         run: |
+          if [ "$HAVE_KEY" != true ] && [ "$GITHUB_EVENT_NAME" = push ]; then
+            echo "::error::no signing key on main: a debug APK would not install over the published ones"; exit 1
+          fi
           bt="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)"
           apk="$RUNNER_TEMP/attago.apk"
           "$bt/aapt2" dump badging "$apk" | tee badging.txt | grep -E "^package|targetSdkVersion|uses-permission|application-label:"
@@ -268,8 +281,14 @@ jobs:
           https://github.com/MWest2020/attago/releases/latest/download/attago.apk
 
           Web demo: https://attago.pages.dev"
-          gh release create "$tag" apk/attago.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Attago $version (build $RUN_NUMBER)" --notes "$notes" --latest
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            # a re-run of this workflow: same run number, same tag
+            gh release upload "$tag" apk/attago.apk --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --latest
+          else
+            gh release create "$tag" apk/attago.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "Attago $version (build $RUN_NUMBER)" --notes "$notes" --latest
+          fi
           # keep the newest 15 builds (older APKs stay installable for a rollback, docs/how-to/release.md)
           gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName,createdAt \
             --jq '[.[] | select(.tagName | startswith("build-"))] | sort_by(.createdAt) | reverse | .[15:] | .[].tagName' |

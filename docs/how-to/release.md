@@ -18,8 +18,10 @@ On every PR and every push to main:
 
 On a PR also:
 
-3. **preview**: `dist/` to Cloudflare Pages at `https://<branch>.attago.pages.dev`, linked in a PR
-   comment together with the run that holds the PR's APK.
+3. **preview**: `dist/` to Cloudflare Pages under the branch's alias (`https://<branch>.attago.pages.dev`,
+   lowercased and shortened by Cloudflare), linked in a PR comment together with the run that holds
+   the PR's APK. A PR's APK is signed with the same key and has a higher version code than the last
+   main build, so after installing one, the `latest` link installs again only after the next merge.
 
 On a push to main also:
 
@@ -46,9 +48,10 @@ On a push to main also:
 
 - **Web:** Cloudflare dashboard → Workers & Pages → attago → Deployments → an earlier production
   deployment → **Rollback to this deployment** (instant, no CI). Or revert the commit on main.
-- **APK:** install an older `attago.apk` from the releases page. Android refuses a lower version
-  code over a newer one, so uninstall first (that clears the app's data on the phone), or revert
-  on main and let CI build a new, higher build.
+- **APK:** revert the commit on main: CI builds a new, higher build with the old code, which
+  installs over the current one and keeps the data on the phone (about 5 minutes). Installing an
+  older `attago.apk` from the releases page directly needs an uninstall first (Android refuses a
+  lower version code), which clears the app's data on the phone: a known gap, fine for a demo.
 
 ## Signing
 
