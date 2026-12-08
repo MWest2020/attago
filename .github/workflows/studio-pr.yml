@@ -6,7 +6,9 @@
 # A PR opened with the workflow token does not start ci.yml's pull_request run (GitHub does not
 # let the token trigger workflows), so on opening it starts ci.yml on the branch by hand; later
 # pushes to `studio` come from AI Studio and run ci.yml as a normal PR update.
-# Needs the repo setting "Allow GitHub Actions to create and approve pull requests".
+# Opening the PR needs the repo setting "Allow GitHub Actions to create and approve pull requests"
+# (Settings > Actions > General). Without it the run warns with a link to open the PR by hand,
+# and still starts CI on the branch.
 name: studio-pr
 on:
   push:
@@ -50,8 +52,12 @@ jobs:
           - [ ] Merge with **squash**. Never force-push over main.
           EOF
           )
-          url=$(gh pr create -R "$REPO" --head studio --base main \
-            --title "AI Studio sync ($(date -u +%Y-%m-%d))" --body "$body")
-          echo "Opened $url"
+          if url=$(gh pr create -R "$REPO" --head studio --base main \
+            --title "AI Studio sync ($(date -u +%Y-%m-%d))" --body "$body"); then
+            echo "Opened $url"
+          else
+            # the repo setting is off: CI still runs on the branch; a person opens the PR
+            echo "::warning::Could not open the PR (repo setting 'Allow GitHub Actions to create and approve pull requests' is off). Open it here: https://github.com/$REPO/compare/main...studio?expand=1"
+          fi
           gh workflow run ci.yml -R "$REPO" --ref studio
-          echo "Started ci.yml on studio; its checks show on the PR."
+          echo "Started ci.yml on studio; its checks show on the commit and on the PR."

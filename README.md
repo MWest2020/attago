@@ -60,7 +60,10 @@ AI Studio may keep building the app, but **it syncs to the branch `studio`, neve
 
 1. In AI Studio, sync (push) to this repository on the branch **`studio`**.
 2. The workflow `.github/workflows/studio-pr.yml` opens a PR `studio` → `main` (or keeps the
-   open one up to date) and CI runs on it.
+   open one up to date) and CI runs on it. Until the repo setting *Settings → Actions → General →
+   Allow GitHub Actions to create and approve pull requests* is on, the workflow cannot open the
+   PR itself: it still starts CI and its run shows the link to open the PR
+   (https://github.com/MWest2020/attago/compare/main...studio?expand=1).
 3. Merge only when CI is green, with **squash and merge**. Never force-push over `main`.
 4. If CI fails on `bun install --frozen-lockfile`, AI Studio rewrote `bun.lock` and dropped the
    pipeline's dependencies (Capacitor, the bundled fonts, Playwright). Restore `bun.lock`,
