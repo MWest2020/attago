@@ -22,7 +22,7 @@ exists and the service account has access to it (step 2).
   phone screenshots at 1080x1920 in `docs/store/screenshots/nl/` and `docs/store/screenshots/en/`
   (four each). Regenerate: `node scripts/brand-assets.mjs` (icon, splash, feature graphic) and
   `bun run build && node scripts/store-screenshots.mjs` (screenshots).
-- **Privacy policy:** https://attago.pages.dev/privacy.html (`public/privacy.html`, Dutch and
+- **Privacy policy:** https://attago.pages.dev/privacy (`public/privacy.html`, Dutch and
   English, shipped with every merge to main).
 - **The texts** for the listing: section 4.
 
@@ -65,7 +65,7 @@ item → **Start** (or **Manage**) → answer → **Save**:
 
 | Item | Answer |
 |---|---|
-| Privacy policy | `https://attago.pages.dev/privacy.html` |
+| Privacy policy | `https://attago.pages.dev/privacy` |
 | App access | *All functionality in my app is available without any access restrictions* |
 | Ads | *No, my app does not contain ads* |
 | Content rating | email `mark@westerweel.work`, category *All other app types*; every question *No* (no violence, sexual content, bad language, drugs, gambling; users cannot talk to each other or share content; no location sharing; no digital purchases) → **Submit**. Expected: PEGI 3 / Everyone |
