@@ -3,7 +3,8 @@
 **What this is:** Attago ("need to get in shape?"), a calisthenics app for adults: a daily
 bodyweight plan, exercises shown by an animated figure, a guided workout timer. Mark builds it in
 the open; it started in Google AI Studio (Gemini), and AI Studio may keep pushing to this repo.
-The in-app working title is still "Combat Calisthenics" (`index.html`, `src/data/translations.ts`).
+The app is called Attago everywhere a user sees it (AI Studio's sync of 10 Dec renamed the header
+and the page title; a few code comments still say "Combat Calisthenics").
 
 ## Layout
 
@@ -27,8 +28,15 @@ The in-app working title is still "Combat Calisthenics" (`index.html`, `src/data
   (the Website button in the Menu drawer); the APK always starts in the app.
 - Exercise photos: `src/assets/images/studio_*.jpg`, recoloured for skin tone and outfit in a
   canvas (`src/utils/recolorStudioImage.ts`). They ship in the APK, so keep them small: JPEG
-  quality ~82, under 300 KB each (CI fails above that; AI Studio's originals were 10x larger, PR #6
-  recompressed them).
+  quality ~82, under 300 KB each. AI Studio's originals are 10x larger: CI recompresses any JPEG
+  over 300 KB in its own run (with a warning) and fails only if one stays above; recompress them in
+  the repo too.
+- Branding: `scripts/brand-assets.mjs` renders the launcher icons and splash screens in
+  `android/app/src/main/res/` and the Play graphics in `docs/store/` from the wordmark (Barlow
+  Condensed, `#0B0C0A`, `#EA580C`); `scripts/store-screenshots.mjs` the Play screenshots from
+  `dist/`. Google Play route, texts and form answers: `docs/how-to/play-store.md`.
+- `public/privacy.html` is the privacy policy (attago.pages.dev/privacy.html, the Play listing
+  links it). Change it before the app starts to collect or send anything.
 - `README.md` is for people: what Attago is, the links, install, and the AI Studio route
   (AI Studio syncs to the branch `studio`; `.github/workflows/studio-pr.yml` opens the PR).
 - `.github/workflows/ci.yml` is the whole pipeline; `docs/how-to/release.md` explains it.
@@ -40,7 +48,8 @@ The in-app working title is still "Combat Calisthenics" (`index.html`, `src/data
 Package manager is **bun** (`bun.lock` is the lockfile AI Studio keeps too; CI runs
 `bun install --frozen-lockfile`, so add dependencies with `bun add`, never npm). AI Studio
 rewrites `bun.lock` from its own dependency list and drops ours (Capacitor, `@fontsource`,
-Playwright); a sync that fails on the frozen lockfile needs `bun.lock` restored and `bun install`. On a host without
+Playwright). CI then regenerates `bun.lock` from `package.json` in its run (warning, artifact
+`bun-lock`) and builds on; the repo still needs `bun.lock` restored from main and `bun install`. On a host without
 bun: `npx --yes bun@1.4.5 <args>`.
 
 ```

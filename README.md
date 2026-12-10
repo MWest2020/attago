@@ -3,8 +3,8 @@
 Attago ("need to get in shape?") is a calisthenics app for adults: a daily bodyweight plan,
 every exercise shown in studio photos or by an animated figure, and a guided workout timer, in
 Dutch and English. Mark builds it in the open: it started in Google AI Studio (Gemini), and every
-merge to `main` turns into a new Android APK and a new web demo. The in-app working title is still
-"Combat Calisthenics".
+merge to `main` turns into a new Android APK and a new web demo. Google Play is being prepared:
+[docs/how-to/play-store.md](docs/how-to/play-store.md).
 
 ## Try it
 
@@ -67,12 +67,18 @@ AI Studio may keep building the app, but **it syncs to the branch `studio`, neve
 3. Merge only when CI is green, with **Create a merge commit** (for `studio` only; other PRs are
    squashed). That keeps `studio` in `main`'s history, so the next PR shows only the new sync.
    Never force-push over `main`.
-4. If CI fails on `bun install --frozen-lockfile`, AI Studio rewrote `bun.lock` and dropped the
-   pipeline's dependencies (Capacitor, the bundled fonts, Playwright). In the `studio` branch,
-   restore `bun.lock` (and `capacitor.config.ts` if it changed) from `main`, keep `package.json`,
-   run `bun install` so the lockfile also picks up any new dependency, and push.
-5. CI also fails on GoFundMe in the app (it belongs on Instagram only) and on images over 300 KB
-   (they ship in the APK; recompress to JPEG quality ~82).
+4. Every AI Studio sync so far (8 and 10 Dec) broke the same two things, so **CI now repairs
+   them in its own run** and still builds the APK and the demo, with a yellow warning on the run:
+   - `bun.lock`: AI Studio rewrites it and drops the pipeline's dependencies (Capacitor, the
+     bundled fonts, Playwright). CI regenerates it from `package.json` (artifact `bun-lock`).
+   - images: AI Studio's photos arrive at 600+ KB each. CI recompresses every JPEG over 300 KB to
+     quality 82.
+   The warning means the repo still holds the broken files: in a PR, restore `bun.lock` from
+   `main` (keep `package.json`), run `bun install`, recompress the images, and push. If
+   `capacitor.config.ts`, `android/` or `.github/` changed, restore them from `main` too; CI does
+   not repair those.
+5. CI fails on GoFundMe in the app (it belongs on Instagram only) and on an image that stays over
+   300 KB after the recompression.
 
 After a merge, the next AI Studio sync should start from the new `main`, so the two do not drift.
 The `app/`, `build.gradle.kts`, `settings.gradle.kts` and `gradle/` at the root are AI Studio's own
@@ -83,6 +89,8 @@ Android template; the pipeline does not build them (the app that ships is in `an
 - No analytics, tracking or ad SDKs. Your plan and progress stay on the device (`localStorage`).
 - The app makes no requests outside itself: the fonts and images are bundled, and the smoke test
   fails on any outside request.
+- The privacy policy (Dutch and English): https://attago.pages.dev/privacy.html
+  (`public/privacy.html`).
 - No API keys in the client: the web build and the APK are public, and CI refuses a Google/Gemini
   key in them.
   A future AI feature would go through a small server that holds the key.
