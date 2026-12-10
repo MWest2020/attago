@@ -38,8 +38,37 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
-      # bun.lock is the lockfile AI Studio keeps too; a dependency added without it fails here
-      - run: bun install --frozen-lockfile
+      # AI Studio syncs rewrite bun.lock from their own dependency list and drop the pipeline's
+      # (Capacitor, @fontsource, Playwright); package.json they leave alone. So a lockfile that no
+      # longer matches package.json is regenerated from package.json in this run, with a warning,
+      # and the build goes on. The android job installs from the same bun.lock (artifact bun-lock).
+      # The repaired lockfile still belongs in the repo: README.md, "Working with AI Studio".
+      - name: Install (repairs bun.lock after an AI Studio sync)
+        run: |
+          if ! bun install --frozen-lockfile; then
+            echo "::warning title=bun.lock repaired in CI::bun.lock does not match package.json (an AI Studio sync?). This run regenerated it (artifact bun-lock); commit it: restore bun.lock from main, run bun install, push (README.md, Working with AI Studio)."
+            bun install
+            git diff --stat -- bun.lock
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bun-lock
+          path: bun.lock
+          if-no-files-found: error
+          retention-days: 14
+      # The same for AI Studio's images: they arrive at full size (600+ KB each) and ship in the APK.
+      # This run recompresses any JPEG over 300 KB to quality 82 (same pixels size), with a warning;
+      # the check below still fails if one stays over 300 KB.
+      - name: Recompress oversized images (after an AI Studio sync)
+        run: |
+          big=$(find src/assets/images -type f \( -iname '*.jpg' -o -iname '*.jpeg' \) -size +300k)
+          [ -z "$big" ] && exit 0
+          command -v convert > /dev/null || { sudo apt-get update -q && sudo apt-get install -y -q imagemagick; }
+          for f in $big; do
+            convert "$f" -strip -interlace JPEG -quality 82 "$f"
+            echo "$f -> $(stat -c %s "$f") bytes"
+          done
+          echo "::warning title=Images recompressed in CI::$(echo "$big" | wc -l) image(s) over 300 KB were recompressed in this run only. Recompress them in the repo too (README.md, Working with AI Studio)."
       - name: Typecheck
         run: bun run lint
       - name: Build
@@ -102,6 +131,11 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
+      # the bun.lock the web job installed from (repaired there after an AI Studio sync)
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bun-lock
+          path: .
       - run: bun install --frozen-lockfile
       # exactly the dist/ the web job tested and the site gets
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -131,9 +165,12 @@ jobs:
           export ATTAGO_KEYSTORE="$RUNNER_TEMP/attago-release.jks"
           trap 'rm -f "$ATTAGO_KEYSTORE"' EXIT
           printf '%s' "$KEYSTORE_B64" | base64 -d > "$ATTAGO_KEYSTORE"
-          build() { JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --no-daemon --console=plain -PattagoVersionCode="$RUN_NUMBER" assembleRelease; }
+          # the APK for sideloading, and the same build as an AAB (Google Play takes only AABs; it is
+          # signed with the Attago key, which is the Play upload key: docs/how-to/play-store.md)
+          build() { JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --no-daemon --console=plain -PattagoVersionCode="$RUN_NUMBER" assembleRelease bundleRelease; }
           build || { echo "::warning::Gradle failed, retrying once in 60 s"; sleep 60; build; }
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/attago.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/attago.aab"
       - name: Build a debug APK (no signing key here)
         if: env.HAVE_KEY != 'true'
         working-directory: android
@@ -171,6 +208,14 @@ jobs:
         with:
           name: attago-apk
           path: ${{ runner.temp }}/attago.apk
+          if-no-files-found: error
+          retention-days: 30
+      # the AAB for a Play upload (never uploaded by CI: a store release needs Mark's word)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: env.HAVE_KEY == 'true'
+        with:
+          name: attago-aab
+          path: ${{ runner.temp }}/attago.aab
           if-no-files-found: error
           retention-days: 30
 

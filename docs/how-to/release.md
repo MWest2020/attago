@@ -7,7 +7,9 @@ APK, once the tests pass. Store releases (Google Play) are not part of this and 
 
 On every PR and every push to main:
 
-1. **web**: `bun install --frozen-lockfile`, the typecheck (`bun run lint`), the build (`dist/`),
+1. **web**: `bun install --frozen-lockfile` (when an AI Studio sync broke `bun.lock`: regenerated
+   from `package.json` in the run, with a warning; JPEGs over 300 KB are recompressed in the run
+   the same way, README.md "Working with AI Studio"), the typecheck (`bun run lint`), the build (`dist/`),
    a check that no API key is in `dist/`, a check for GoFundMe in `dist/` and for images over 300 KB,
    and the Playwright smoke test (`tests/smoke.mjs`: the app loads on a Pixel 7, a 360 px phone and
    a desktop, the tabs and the Menu drawer open, an exercise and the workout start, the landing page
@@ -15,7 +17,8 @@ On every PR and every push to main:
 2. **android**: the same `dist/` copied into `android/` (`cap sync`), then `assembleRelease` signed
    with the Attago key (a debug build when the signing secrets are missing, as in PRs from forks).
    CI checks the package name, target SDK 36, the signature and that INTERNET is the only permission.
-   The APK is the run's artifact `attago-apk`.
+   The APK is the run's artifact `attago-apk`; the same build as an Android App Bundle for Google
+   Play is the artifact `attago-aab` (signed builds only; never uploaded by CI: play-store.md).
 
 On a PR also:
 
@@ -72,7 +75,8 @@ export ATTAGO_KEYSTORE=~/.config/attago/attago-release.jks
 bun run android && cd android && ./gradlew assembleRelease -PattagoVersionCode=<higher than the last>
 ```
 
-For Google Play this key would be the upload key (Play App Signing); that step waits on Mark.
+For Google Play this key is the upload key (Play App Signing; Google keeps the app signing key):
+[play-store.md](play-store.md).
 
 ## Cloudflare
 
