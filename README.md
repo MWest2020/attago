@@ -89,7 +89,7 @@ Android template; the pipeline does not build them (the app that ships is in `an
 - No analytics, tracking or ad SDKs. Your plan and progress stay on the device (`localStorage`).
 - The app makes no requests outside itself: the fonts and images are bundled, and the smoke test
   fails on any outside request.
-- The privacy policy (Dutch and English): https://attago.pages.dev/privacy.html
+- The privacy policy (Dutch and English): https://attago.pages.dev/privacy
   (`public/privacy.html`).
 - No API keys in the client: the web build and the APK are public, and CI refuses a Google/Gemini
   key in them.

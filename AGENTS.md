@@ -35,7 +35,7 @@ and the page title; a few code comments still say "Combat Calisthenics").
   `android/app/src/main/res/` and the Play graphics in `docs/store/` from the wordmark (Barlow
   Condensed, `#0B0C0A`, `#EA580C`); `scripts/store-screenshots.mjs` the Play screenshots from
   `dist/`. Google Play route, texts and form answers: `docs/how-to/play-store.md`.
-- `public/privacy.html` is the privacy policy (attago.pages.dev/privacy.html, the Play listing
+- `public/privacy.html` is the privacy policy (attago.pages.dev/privacy, the Play listing
   links it). Change it before the app starts to collect or send anything.
 - `README.md` is for people: what Attago is, the links, install, and the AI Studio route
   (AI Studio syncs to the branch `studio`; `.github/workflows/studio-pr.yml` opens the PR).
