@@ -2,10 +2,8 @@ import {
   AlertTriangle,
   ArrowRight,
   Bell,
-  Check,
   Dumbbell,
-  Maximize2,
-  Palette,
+  List,
   Play,
   Settings,
   ShieldCheck,
@@ -14,12 +12,18 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
-import type { DayPlanSpec } from '../config/workoutProgram';
-import { UI_COPY } from '../data/translations';
+import {
+  OUTFIT_COLORS,
+  PHENOTYPES,
+  UI_COPY,
+  getAvatarPortrait,
+} from '../data/translations';
 import type {
   AccessStatus,
   Difficulty,
   ExerciseAnimationId,
+  ExerciseItem,
+  FigureAppearance,
   FocusTarget,
   GeneratedPlan,
   Language,
@@ -28,6 +32,7 @@ import type {
   ThemeMode,
   UserProfile,
 } from '../types/calisthenics';
+import { useRecoloredStudioImage } from '../utils/recolorStudioImage';
 import { ExerciseAnimator } from './ExerciseAnimator';
 
 const DIFFICULTIES: Difficulty[] = ['rookie', 'operator', 'veteran'];
@@ -40,101 +45,65 @@ const TARGETS: FocusTarget[] = [
 ];
 
 /* ============================================================================
- * SCREEN 1 — JOUW DAGELIJKS PLAN (Zero-Scroll, Auto Full-Screen on Select)
+ * SCREEN 1 — HERO ANIMATION + EXERCISES DRAWER TRIGGER + GO
  * ========================================================================== */
 interface DailyPlanScreenProps {
-  days: DayPlanSpec[];
-  selectedDayIndex: number;
-  onSelectDay: (idx: number) => void;
+  exercises: ExerciseItem[];
   profile: UserProfile;
   lang: Language;
-  checkedIds: string[];
   figureNotifVisit: number | null;
-  onToggleChecked: (id: string) => void;
   onSelectExerciseFullscreen: (animationId: ExerciseAnimationId) => void;
+  onOpenExercisesDrawer: () => void;
   onStartWorkoutFullscreen: () => void;
   onOpenFigureModal: () => void;
   onDismissFigureNotif: () => void;
 }
 
 export function DailyPlanScreen({
-  days,
-  selectedDayIndex,
-  onSelectDay,
+  exercises,
   profile,
   lang,
-  checkedIds,
   figureNotifVisit,
-  onToggleChecked,
   onSelectExerciseFullscreen,
+  onOpenExercisesDrawer,
   onStartWorkoutFullscreen,
   onOpenFigureModal,
   onDismissFigureNotif,
 }: DailyPlanScreenProps) {
   const t = UI_COPY[lang].screen1;
-  const activeDay = days[selectedDayIndex] ?? days[0];
   const previewExercise =
-    profile.equipment === 'kettlebell' && activeDay.exercises[1]
-      ? activeDay.exercises[1]
-      : activeDay.exercises[0];
-  const allChecked =
-    activeDay.exercises.length > 0 &&
-    activeDay.exercises.every((ex) => checkedIds.includes(ex.id));
+    profile.equipment === 'kettlebell' && exercises[1]
+      ? exercises[1]
+      : exercises[0];
+  const activePhenotype = profile.appearance.phenotype ?? 'europe';
+  const avatarPortrait = getAvatarPortrait(profile.appearance);
+  const liveAvatarSrc = useRecoloredStudioImage(
+    avatarPortrait.src,
+    profile.appearance.skinTone,
+    profile.appearance.outfitColor,
+    1.15,
+    true,
+    PHENOTYPES[activePhenotype].defaultSkin
+  );
 
   return (
-    <div className="flex flex-col h-full min-h-0 px-3.5 pb-1.5 pt-1 justify-between gap-1.5">
-      {/* Compact Header */}
-      <div className="flex items-end justify-between gap-2 border-b border-black/10 dark:border-white/[0.08] pb-1 shrink-0">
-        <div>
-          <div className="text-[9.5px] font-semibold tracking-[0.14em] text-[#4A5D3F] dark:text-[#8AA678]">
-            COMBAT CALISTHENICS
-          </div>
-          <h2 className="font-display text-[18px] leading-none font-bold tracking-wide mt-0.5">
-            {t.title}
-          </h2>
-        </div>
-        <span className="font-mono text-[10px] tabular-nums text-[#3E5034] dark:text-[#9AB887] shrink-0">
-          {profile.duration}m
-        </span>
-      </div>
-
-      {/* Multi-Day Cycle Selector (Dag 1 - Dag 5, Zero-Scroll) */}
-      <div className="grid grid-cols-5 gap-1 shrink-0">
-        {days.map((day, idx) => {
-          const active = idx === selectedDayIndex;
-          const dayDone =
-            day.exercises.length > 0 &&
-            day.exercises.every((ex) => checkedIds.includes(ex.id));
-          return (
-            <button
-              key={day.dayNumber}
-              type="button"
-              onClick={() => onSelectDay(idx)}
-              className={`h-6 rounded-md text-[10px] font-semibold border transition-colors cursor-pointer flex items-center justify-center gap-0.5 ${
-                active
-                  ? 'bg-[#4A5D3F] border-[#4A5D3F] text-white'
-                  : dayDone
-                    ? 'bg-[#E4EAD9] dark:bg-[#192115] border-[#4A5D3F]/35 text-[#35472B] dark:text-[#9AB887]'
-                    : 'bg-white dark:bg-[#171A15] border-black/10 dark:border-white/[0.09] text-[#555C50] dark:text-[#9BA296] hover:border-[#EA580C]/60'
-              }`}
-            >
-              <span>{day.shortLabel[lang]}</span>
-              {dayDone && !active && <Check className="w-2.5 h-2.5" />}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* First 3 Logins Dismissible Figure Customization Notification */}
+    <div className="flex flex-col h-full min-h-0 px-3 pb-2.5 pt-2 gap-2">
+      {/* First 3 Loads: Dismissible Avatar Customization Hint */}
       {figureNotifVisit !== null && (
-        <div className="rounded-lg bg-[#FDF2EC] dark:bg-[#1E1712] border border-[#EA580C]/45 px-2.5 py-1 flex items-center justify-between gap-2 shrink-0">
+        <div className="rounded-xl bg-[#FDF2EC] dark:bg-[#1E1712] border border-[#EA580C]/45 px-2.5 py-1.5 flex items-center justify-between gap-2 shrink-0">
           <button
             type="button"
             onClick={onOpenFigureModal}
-            className="flex items-center gap-1.5 min-w-0 text-left cursor-pointer flex-1"
+            className="flex items-center gap-2 min-w-0 text-left cursor-pointer flex-1"
           >
-            <Palette className="w-3 h-3 text-[#EA580C] shrink-0" />
-            <span className="text-[9.5px] font-semibold text-[#3B2618] dark:text-[#F1E7DF] truncate">
+            <img
+              src={liveAvatarSrc}
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              className={`w-6 h-6 rounded-full object-cover ring-1 ring-[#EA580C]/70 shrink-0 ${avatarPortrait.posClass}`}
+            />
+            <span className="text-[10.5px] font-semibold text-[#3B2618] dark:text-[#F1E7DF] truncate">
               {t.figureNotifTitle(figureNotifVisit)}
             </span>
           </button>
@@ -142,7 +111,7 @@ export function DailyPlanScreen({
             <button
               type="button"
               onClick={onOpenFigureModal}
-              className="px-1.5 py-0.5 rounded bg-[#EA580C] hover:bg-[#F97316] text-white text-[9px] font-bold cursor-pointer whitespace-nowrap"
+              className="px-2 py-1 rounded-md bg-[#EA580C] hover:bg-[#F97316] text-white text-[10px] font-bold cursor-pointer whitespace-nowrap"
             >
               {t.figureNotifCta}
             </button>
@@ -150,114 +119,53 @@ export function DailyPlanScreen({
               type="button"
               onClick={onDismissFigureNotif}
               aria-label="Dismiss"
-              className="w-4.5 h-4.5 rounded hover:bg-black/10 dark:hover:bg-white/10 flex items-center justify-center text-[#6A574B] dark:text-[#A89E96] cursor-pointer"
+              className="w-6 h-6 rounded-md hover:bg-black/10 dark:hover:bg-white/10 flex items-center justify-center text-[#6A574B] dark:text-[#A89E96] cursor-pointer"
             >
-              <X className="w-3 h-3" />
+              <X className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
       )}
 
-      {/* Plan Subtitle + Live Athlete Preview */}
-      <div className="space-y-1 shrink-0">
-        <div className="rounded-lg bg-[#E4EAD9] dark:bg-[#1D2519] border border-[#4A5D3F]/30 dark:border-[#647D55]/45 px-2.5 py-1 flex items-center justify-between gap-2">
-          <span className="text-[10.5px] font-bold leading-tight truncate">
-            {activeDay.subtitle}
-          </span>
-          {profile.equipment === 'kettlebell' && (
-            <span className="font-mono text-[9.5px] font-bold text-[#EA580C] shrink-0">
-              KB
-            </span>
-          )}
+      {/* Dominant Full-Height Exercise Animation Stage */}
+      {previewExercise && (
+        <div
+          onClick={() =>
+            onSelectExerciseFullscreen(previewExercise.animationId)
+          }
+          className="relative flex-1 min-h-0 rounded-xl overflow-hidden border border-black/10 dark:border-white/[0.08] cursor-pointer flex flex-col"
+        >
+          <ExerciseAnimator
+            animationId={previewExercise.animationId}
+            appearance={profile.appearance}
+            lang={lang}
+            fillContainer
+          />
         </div>
+      )}
 
-        {previewExercise && (
-          <div
-            onClick={() =>
-              onSelectExerciseFullscreen(previewExercise.animationId)
-            }
-            className="cursor-pointer"
-          >
-            <ExerciseAnimator
-              animationId={previewExercise.animationId}
-              appearance={profile.appearance}
-              lang={lang}
-            />
-          </div>
-        )}
-      </div>
+      {/* Clean 2-Button Action Strip: Exercises (Left Drawer) + GO */}
+      <div className="flex items-center gap-2 shrink-0">
+        <button
+          type="button"
+          onClick={onOpenExercisesDrawer}
+          className="h-12 px-3.5 rounded-xl bg-white dark:bg-[#171A15] hover:border-[#EA580C]/60 border border-black/12 dark:border-white/12 text-[#141712] dark:text-[#F3F4F0] text-xs font-bold tracking-wide flex items-center justify-center gap-2 shrink-0 cursor-pointer transition-colors"
+        >
+          <List className="w-4 h-4 text-[#4A5D3F] dark:text-[#8AA678]" />
+          <span>{t.exercisesBtn}</span>
+          <span className="font-mono text-[10.5px] tabular-nums px-1.5 py-0.5 rounded bg-black/[0.06] dark:bg-white/[0.08] text-[#4C5347] dark:text-[#B8BFB3]">
+            {exercises.length}
+          </span>
+        </button>
 
-      {/* Zero-Scroll Daily Exercise List — Selecting ANY opens Full Screen */}
-      <div className="flex-1 min-h-0 flex flex-col justify-center gap-1">
-        {activeDay.exercises.map((ex) => {
-          const isChecked = checkedIds.includes(ex.id);
-          return (
-            <div
-              key={ex.id}
-              className={`rounded-lg border transition-colors ${
-                isChecked
-                  ? 'bg-[#E7EDE0] dark:bg-[#161D13] border-[#4A5D3F]/35 dark:border-[#647D55]/40'
-                  : 'bg-white dark:bg-[#161914] border-black/10 dark:border-white/[0.08] hover:border-[#EA580C]/55'
-              }`}
-            >
-              <div className="flex items-center gap-2 px-2.5 py-1.5">
-                <button
-                  type="button"
-                  onClick={() => onToggleChecked(ex.id)}
-                  aria-label={`Check ${ex.title}`}
-                  className={`w-4.5 h-4.5 rounded border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
-                    isChecked
-                      ? 'bg-[#4A5D3F] border-[#4A5D3F] text-white'
-                      : 'border-black/25 dark:border-white/25 hover:border-[#EA580C]'
-                  }`}
-                >
-                  {isChecked && <Check className="w-3 h-3 stroke-[2.5]" />}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => onSelectExerciseFullscreen(ex.animationId)}
-                  className="flex-1 text-left min-w-0 cursor-pointer"
-                >
-                  <div
-                    className={`text-[11px] font-semibold leading-tight truncate ${
-                      isChecked ? 'line-through opacity-60' : ''
-                    }`}
-                  >
-                    {ex.order}. {ex.title}
-                  </div>
-                  <div className="font-mono text-[10px] tabular-nums text-[#EA580C]">
-                    {ex.prescription}
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => onSelectExerciseFullscreen(ex.animationId)}
-                  aria-label={t.tapHint}
-                  className="w-6 h-6 rounded bg-[#EA580C]/12 dark:bg-[#22271F] text-[#EA580C] hover:bg-[#EA580C] hover:text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer"
-                >
-                  <Maximize2 className="w-3 h-3" />
-                </button>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Primary Action CTA */}
-      <div className="pt-1 border-t border-black/10 dark:border-white/[0.08] shrink-0">
         <button
           type="button"
           onClick={onStartWorkoutFullscreen}
-          className="w-full h-10 rounded-lg bg-[#EA580C] hover:bg-[#F97316] active:scale-[0.98] text-white font-display text-base font-bold tracking-wider transition-all cursor-pointer flex items-center justify-center gap-2 shadow-sm"
+          className="flex-1 h-12 rounded-xl bg-[#EA580C] hover:bg-[#F97316] active:scale-[0.98] text-white font-display text-2xl font-bold tracking-[0.12em] transition-all cursor-pointer flex items-center justify-center gap-2 shadow-sm"
         >
-          <Play className="w-4 h-4 fill-current" />
-          <span>{allChecked ? t.restartBtn : t.startBtn}</span>
+          <Play className="w-4.5 h-4.5 fill-current" />
+          <span>{t.startBtn}</span>
         </button>
-        <p className="mt-0.5 text-center text-[9.5px] text-[#61685C] dark:text-[#969D90]">
-          {t.tapHint}
-        </p>
       </div>
     </div>
   );
@@ -294,13 +202,10 @@ export function LifeCheckScreen({
   };
 
   return (
-    <div className="flex flex-col h-full min-h-0 px-3.5 pb-1.5 pt-1 justify-between gap-1.5">
+    <div className="flex flex-col h-full min-h-0 px-3.5 pb-2.5 pt-2 justify-between gap-2">
       {/* Header */}
       <div className="border-b border-black/10 dark:border-white/[0.08] pb-1.5 shrink-0">
-        <div className="text-[9.5px] font-semibold tracking-[0.14em] text-[#4A5D3F] dark:text-[#8AA678]">
-          COMBAT CALISTHENICS
-        </div>
-        <h2 className="font-display text-[19px] leading-none font-bold tracking-wide mt-0.5">
+        <h2 className="font-display text-[19px] leading-none font-bold tracking-wide">
           {t.title}
         </h2>
       </div>
@@ -500,19 +405,14 @@ export function LifeCheckScreen({
       </div>
 
       {/* Update CTA */}
-      <div className="pt-1 border-t border-black/10 dark:border-white/[0.08] shrink-0">
-        <button
-          type="button"
-          onClick={onUpdatePlan}
-          className="w-full h-9 rounded-lg bg-[#EA580C] hover:bg-[#F97316] active:scale-[0.98] text-white font-display text-base font-bold tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5"
-        >
-          <span>{t.updateBtn}</span>
-          <ArrowRight className="w-4 h-4" />
-        </button>
-        <p className="mt-0.5 text-center text-[8.5px] text-[#6A7165] dark:text-[#8A9084]">
-          {t.disclaimer}
-        </p>
-      </div>
+      <button
+        type="button"
+        onClick={onUpdatePlan}
+        className="w-full h-10 rounded-lg bg-[#EA580C] hover:bg-[#F97316] active:scale-[0.98] text-white font-display text-base font-bold tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
+      >
+        <span>{t.updateBtn}</span>
+        <ArrowRight className="w-4 h-4" />
+      </button>
     </div>
   );
 }
@@ -523,8 +423,11 @@ export function LifeCheckScreen({
 interface MenuBlocksScreenProps {
   lang: Language;
   theme: ThemeMode;
+  appearance: FigureAppearance;
   accessStatus: AccessStatus;
   notifications: NotificationPrefs;
+  hideHeader?: boolean;
+  onOpenFigureModal: () => void;
   onOpenPros: () => void;
   onOpenGear: () => void;
   onOpenAllDemos: () => void;
@@ -535,8 +438,11 @@ interface MenuBlocksScreenProps {
 export function MenuBlocksScreen({
   lang,
   theme,
+  appearance,
   accessStatus,
   notifications,
+  hideHeader = false,
+  onOpenFigureModal,
   onOpenPros,
   onOpenGear,
   onOpenAllDemos,
@@ -544,6 +450,21 @@ export function MenuBlocksScreen({
   onOpenOptions,
 }: MenuBlocksScreenProps) {
   const t = UI_COPY[lang].screen3;
+  const m = UI_COPY[lang].modals;
+  const activePhenotype = appearance.phenotype ?? 'europe';
+  const avatarPortrait = getAvatarPortrait(appearance);
+  const liveAvatarSrc = useRecoloredStudioImage(
+    avatarPortrait.src,
+    appearance.skinTone,
+    appearance.outfitColor,
+    1.15,
+    true,
+    PHENOTYPES[activePhenotype].defaultSkin
+  );
+  const phenotypeLabel =
+    PHENOTYPES[activePhenotype]?.label[lang] ?? PHENOTYPES.europe.label[lang];
+  const outfitLabel = OUTFIT_COLORS[appearance.outfitColor].label[lang];
+  const genderLabel = appearance.bodyType === 'female' ? m.female : m.male;
 
   const themeShort =
     theme === 'dark'
@@ -600,19 +521,43 @@ export function MenuBlocksScreen({
         : t.blocks.access.sub;
 
   return (
-    <div className="flex flex-col h-full min-h-0 px-3.5 pb-2 pt-1 justify-between gap-2.5">
+    <div className="flex flex-col h-full min-h-0 px-3.5 pb-2 pt-2 justify-between gap-2">
       {/* Header */}
-      <div className="border-b border-black/10 dark:border-white/[0.08] pb-1.5 shrink-0">
-        <div className="text-[9.5px] font-semibold tracking-[0.14em] text-[#4A5D3F] dark:text-[#8AA678]">
-          COMBAT CALISTHENICS
+      {!hideHeader && (
+        <div className="border-b border-black/10 dark:border-white/[0.08] pb-1.5 shrink-0">
+          <h2 className="font-display text-[19px] leading-none font-bold tracking-wide">
+            {t.title}
+          </h2>
+          <p className="text-[10.5px] text-[#5E655A] dark:text-[#989F92] mt-0.5">
+            {t.subtitle}
+          </p>
         </div>
-        <h2 className="font-display text-[19px] leading-none font-bold tracking-wide mt-0.5">
-          {t.title}
-        </h2>
-        <p className="text-[10.5px] text-[#5E655A] dark:text-[#989F92] mt-0.5">
-          {t.subtitle}
-        </p>
-      </div>
+      )}
+
+      {/* Direct Avatar & Phenotype Customizer Card */}
+      <button
+        type="button"
+        onClick={onOpenFigureModal}
+        className="w-full rounded-xl border p-2.5 text-left flex items-center justify-between gap-3 bg-white dark:bg-[#161914] border-black/10 dark:border-white/[0.09] hover:border-[#EA580C]/70 transition-colors cursor-pointer shrink-0"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <img
+            src={liveAvatarSrc}
+            alt={m.figureTitle}
+            referrerPolicy="no-referrer"
+            className={`w-11 h-11 rounded-full object-cover ring-2 ring-[#EA580C]/75 shrink-0 ${avatarPortrait.posClass}`}
+          />
+          <div className="min-w-0">
+            <div className="font-display text-[16px] font-bold leading-tight tracking-wide truncate">
+              {lang === 'nl' ? 'Avatar aanpassen' : 'Customize Avatar'}
+            </div>
+            <p className="text-[10.5px] text-[#5A6156] dark:text-[#9CA396] truncate mt-0.5">
+              {genderLabel} · {phenotypeLabel} · {outfitLabel}
+            </p>
+          </div>
+        </div>
+        <ArrowRight className="w-4 h-4 text-[#EA580C] shrink-0" />
+      </button>
 
       {/* 2x2 Clean Tactical Grid */}
       <div className="flex-1 min-h-0 grid grid-cols-2 grid-rows-2 gap-2.5">

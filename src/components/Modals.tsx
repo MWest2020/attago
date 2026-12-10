@@ -1,10 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   AlertTriangle,
+  Camera,
   Check,
   CheckCircle2,
   Copy,
   Globe,
+  Layers,
   Mail,
   Moon,
   ShieldCheck,
@@ -19,8 +21,10 @@ import { PARTNER_CONTACT } from '../config/workoutProgram';
 import {
   HAIR_COLORS,
   OUTFIT_COLORS,
+  PHENOTYPES,
   SKIN_TONES,
   UI_COPY,
+  getAvatarPortrait,
 } from '../data/translations';
 import type {
   AccessStatus,
@@ -31,9 +35,12 @@ import type {
   Language,
   NotificationPrefs,
   OutfitColorId,
+  PhenotypeId,
   SkinToneId,
   ThemeMode,
+  VisualStyle,
 } from '../types/calisthenics';
+import { useRecoloredStudioImage } from '../utils/recolorStudioImage';
 import { ExerciseAnimator } from './ExerciseAnimator';
 
 interface ModalShellProps {
@@ -124,6 +131,7 @@ interface FigureModalProps {
   onClose: () => void;
 }
 
+const PHENOTYPE_KEYS: PhenotypeId[] = ['europe', 'africa', 'asia', 'latam'];
 const SKIN_KEYS: SkinToneId[] = ['light', 'warm_light', 'olive', 'brown', 'deep'];
 const HAIR_KEYS: HairColorId[] = ['black', 'brown', 'blonde', 'auburn', 'grey'];
 const OUTFIT_KEYS: OutfitColorId[] = ['olive', 'black', 'orange', 'navy', 'sand'];
@@ -136,6 +144,17 @@ export function FigureModal({
   onClose,
 }: FigureModalProps) {
   const m = UI_COPY[lang].modals;
+  const activePhenotype: PhenotypeId = appearance.phenotype ?? 'europe';
+  const portrait = getAvatarPortrait(appearance);
+  const portraitBaseSkin = PHENOTYPES[activePhenotype].defaultSkin;
+  const livePortraitSrc = useRecoloredStudioImage(
+    portrait.src,
+    appearance.skinTone,
+    appearance.outfitColor,
+    1.15,
+    true,
+    portraitBaseSkin
+  );
 
   return (
     <ModalShell
@@ -147,12 +166,31 @@ export function FigureModal({
       maxWidthClass="max-w-xl"
     >
       <div className="space-y-4">
-        <ExerciseAnimator
-          animationId={previewAnimationId}
-          appearance={appearance}
-          lang={lang}
-          allowStudioToggle={false}
-        />
+        {/* Live Dual Preview: Studio Avatar Portrait + Animated Exercise Figure */}
+        <div className="grid grid-cols-[104px_1fr] sm:grid-cols-[124px_1fr] gap-2.5 items-stretch">
+          <div className="relative rounded-xl overflow-hidden bg-[#0D100C] border border-black/10 dark:border-white/10">
+            <img
+              src={livePortraitSrc}
+              alt={PHENOTYPES[activePhenotype].label[lang]}
+              referrerPolicy="no-referrer"
+              className={`w-full h-full object-cover ${portrait.posClass}`}
+            />
+            <div className="absolute inset-x-0 bottom-0 px-2 py-1 bg-gradient-to-t from-black/85 via-black/45 to-transparent">
+              <div className="text-[10px] font-bold text-white leading-tight truncate">
+                {PHENOTYPES[activePhenotype].label[lang]}
+              </div>
+              <div className="text-[9px] text-[#D0D5CC] truncate">
+                {appearance.bodyType === 'male' ? m.male : m.female}
+              </div>
+            </div>
+          </div>
+
+          <ExerciseAnimator
+            animationId={previewAnimationId}
+            appearance={appearance}
+            lang={lang}
+          />
+        </div>
 
         {/* Body Type */}
         <div className="space-y-1.5">
@@ -174,6 +212,57 @@ export function FigureModal({
                   }`}
                 >
                   {bt === 'male' ? m.male : m.female}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Phenotype / Region Avatar */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-semibold uppercase tracking-wider text-[#4A5D3F] dark:text-[#8AA678]">
+              {lang === 'nl' ? 'Fenotype / Regio' : 'Phenotype / Region'}
+            </span>
+            <span className="text-[#5A6256] dark:text-[#A4ABA0]">
+              {PHENOTYPES[activePhenotype].label[lang]}
+            </span>
+          </div>
+          <div className="grid grid-cols-4 gap-2">
+            {PHENOTYPE_KEYS.map((key) => {
+              const item = PHENOTYPES[key];
+              const active = activePhenotype === key;
+              const thumbSrc =
+                appearance.bodyType === 'female'
+                  ? item.femalePortrait
+                  : item.malePortrait;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() =>
+                    onChange({
+                      ...appearance,
+                      phenotype: key,
+                      skinTone: item.defaultSkin,
+                      hairColor: item.defaultHair,
+                    })
+                  }
+                  className={`rounded-lg border p-1.5 flex flex-col items-center gap-1.5 transition-all cursor-pointer ${
+                    active
+                      ? 'border-[#EA580C] bg-[#EA580C]/10 ring-1 ring-[#EA580C]'
+                      : 'border-black/10 dark:border-white/10 bg-white dark:bg-[#191D16] hover:border-[#EA580C]/50'
+                  }`}
+                >
+                  <img
+                    src={thumbSrc}
+                    alt={item.label[lang]}
+                    referrerPolicy="no-referrer"
+                    className={`w-11 h-11 rounded-full object-cover ring-1 ring-black/15 dark:ring-white/20 ${item.portraitPos}`}
+                  />
+                  <span className="text-[10.5px] font-semibold truncate max-w-full">
+                    {item.label[lang]}
+                  </span>
                 </button>
               );
             })}
@@ -296,6 +385,16 @@ export function FigureModal({
             })}
           </div>
         </div>
+
+        {/* Explicit Save & Close CTA */}
+        <button
+          type="button"
+          onClick={onClose}
+          className="w-full h-11 rounded-xl bg-[#EA580C] hover:bg-[#F97316] active:scale-[0.98] text-white font-display text-lg font-bold tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer"
+        >
+          <Check className="w-4 h-4" />
+          <span>{lang === 'nl' ? 'Opslaan & sluiten' : 'Save & Close'}</span>
+        </button>
       </div>
     </ModalShell>
   );
@@ -591,9 +690,11 @@ export function AccessModal({
 interface OptionsModalProps {
   theme: ThemeMode;
   lang: Language;
+  visualStyle: VisualStyle;
   notifications: NotificationPrefs;
   onChangeTheme: (next: ThemeMode) => void;
   onChangeLang: (next: Language) => void;
+  onChangeVisualStyle: (next: VisualStyle) => void;
   onChangeNotifications: (next: NotificationPrefs) => void;
   onOpenFigureModal: () => void;
   onClose: () => void;
@@ -604,9 +705,11 @@ const REMINDER_TIMES = ['07:30', '12:30', '18:30'] as const;
 export function OptionsModal({
   theme,
   lang,
+  visualStyle,
   notifications,
   onChangeTheme,
   onChangeLang,
+  onChangeVisualStyle,
   onChangeNotifications,
   onOpenFigureModal,
   onClose,
@@ -722,6 +825,39 @@ export function OptionsModal({
             >
               <Globe className="w-4 h-4" />
               <span>English (EN)</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Exercise Visual Style (Studio default / 2D Schema) */}
+        <div className="space-y-1.5">
+          <div className="text-xs font-semibold uppercase tracking-wider text-[#4A5D3F] dark:text-[#8AA678]">
+            {lang === 'nl' ? 'Oefening weergave' : 'Exercise View'}
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => onChangeVisualStyle('studio')}
+              className={`h-10 rounded-lg border text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors ${
+                visualStyle === 'studio'
+                  ? 'bg-[#4A5D3F] border-[#4A5D3F] text-white'
+                  : 'bg-white dark:bg-[#191D16] border-black/10 dark:border-white/10'
+              }`}
+            >
+              <Camera className="w-4 h-4" />
+              <span>Studio</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeVisualStyle('schema')}
+              className={`h-10 rounded-lg border text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors ${
+                visualStyle === 'schema'
+                  ? 'bg-[#4A5D3F] border-[#4A5D3F] text-white'
+                  : 'bg-white dark:bg-[#191D16] border-black/10 dark:border-white/10'
+              }`}
+            >
+              <Layers className="w-4 h-4" />
+              <span>Schema</span>
             </button>
           </div>
         </div>

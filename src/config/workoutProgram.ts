@@ -928,6 +928,9 @@ function pickExerciseForGroup(
     }
   }
   if (difficulty === 'veteran') {
+    if (group === 'hips_mobility' && preferredIndex === 0) {
+      return candidates[1] ?? candidates[0];
+    }
     return candidates[Math.min(candidates.length - 1, preferredIndex === 0 ? 2 : preferredIndex)];
   }
   return candidates[preferredIndex % candidates.length];

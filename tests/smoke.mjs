@@ -66,7 +66,7 @@ async function run(name, contextOptions, { phone = false } = {}) {
 
   await step('the app loads', async () => {
     await page.goto(origin, { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: /start workout/i }).first().waitFor({ timeout: 15000 });
+    await page.getByRole('button', { name: /^go$/i }).first().waitFor({ timeout: 15000 });
     await page.screenshot({ path: `${OUT}/${name}-1-plan.png` });
   });
   if (phone) {
@@ -92,7 +92,7 @@ async function run(name, contextOptions, { phone = false } = {}) {
       }
     });
     await step('the screen tabs and hamburger menu are visible and on top', async () => {
-      for (const tab of ['1. Daily Plan', '2. My Life']) {
+      for (const tab of ['Workout', 'My Life']) {
         const box = await page.getByRole('button', { name: tab, exact: true }).boundingBox();
         if (!box) throw new Error(`tab "${tab}" is not shown`);
         const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.textContent ?? '', [box.x + box.width / 2, box.y + box.height / 2]);
@@ -106,8 +106,8 @@ async function run(name, contextOptions, { phone = false } = {}) {
       const label = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.getAttribute('aria-label') ?? '', [menuBox.x + menuBox.width / 2, menuBox.y + menuBox.height / 2]);
       if (label !== 'Menu') throw new Error('hamburger "Menu" button is covered');
     });
-    await step('screen tab "2. My Life"', async () => {
-      await page.getByRole('button', { name: '2. My Life', exact: true }).click({ timeout: 5000 });
+    await step('screen tab "My Life"', async () => {
+      await page.getByRole('button', { name: 'My Life', exact: true }).click({ timeout: 5000 });
       await page.waitForTimeout(300);
       await page.screenshot({ path: `${OUT}/${name}-2-tab.png` });
     });
@@ -119,13 +119,13 @@ async function run(name, contextOptions, { phone = false } = {}) {
       await page.keyboard.press('Escape');
       await drawer.waitFor({ state: 'detached', timeout: 5000 });
     });
-    await step('screen tab "1. Daily Plan"', async () => {
-      await page.getByRole('button', { name: '1. Daily Plan', exact: true }).click({ timeout: 5000 });
+    await step('screen tab "Workout"', async () => {
+      await page.getByRole('button', { name: 'Workout', exact: true }).click({ timeout: 5000 });
       await page.waitForTimeout(300);
       await page.screenshot({ path: `${OUT}/${name}-4-tab.png` });
     });
   } else {
-    for (const [i, tab] of ['2. My Life', '3. Menu', '1. Daily Plan'].entries()) {
+    for (const [i, tab] of ['My Life', 'Menu', 'Workout'].entries()) {
       await step(`screen tab "${tab}"`, async () => {
         const button = page.getByRole('button', { name: tab, exact: true });
         // on a wide desktop all three screens show side by side and the tabs are hidden
@@ -135,8 +135,10 @@ async function run(name, contextOptions, { phone = false } = {}) {
       });
     }
   }
-  await step('an exercise opens full screen and closes', async () => {
-    // the expand button of the first exercise (the row's first button is its checkbox)
+  await step('exercises drawer opens and an exercise opens full screen', async () => {
+    await page.getByRole('button', { name: /exercises/i }).first().click();
+    const drawer = page.getByRole('dialog', { name: /exercises/i }).first();
+    await drawer.waitFor({ state: 'visible', timeout: 5000 });
     await page.getByRole('button', { name: 'Tap any exercise for full-screen demo', exact: true }).first().click();
     const overlay = page.getByRole('dialog').first();
     await overlay.waitFor({ state: 'visible', timeout: 5000 });
@@ -145,7 +147,7 @@ async function run(name, contextOptions, { phone = false } = {}) {
     await overlay.waitFor({ state: 'detached', timeout: 5000 });
   });
   await step('the workout starts', async () => {
-    await page.getByRole('button', { name: /START WORKOUT/i }).first().click();
+    await page.getByRole('button', { name: /^go$/i }).first().click();
     await page.getByRole('dialog').first().waitFor({ state: 'visible', timeout: 5000 });
     await page.screenshot({ path: `${OUT}/${name}-5-workout.png` });
   });

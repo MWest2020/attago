@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type TouchEvent } from 'react';
-import { Check, Globe, LayoutGrid, Menu, Smartphone, X } from 'lucide-react';
+import { Check, Globe, LayoutGrid, Maximize2, Menu, Play, Smartphone, X } from 'lucide-react';
 import {
   FullscreenDemoModal,
   FullscreenWorkoutModal,
@@ -28,9 +28,12 @@ import {
 import {
   ASSETS,
   DEFAULT_PROFILE,
+  PHENOTYPES,
   UI_COPY,
   generateWorkoutPlan,
+  getAvatarPortrait,
 } from './data/translations';
+import { useRecoloredStudioImage } from './utils/recolorStudioImage';
 import type {
   AccessStatus,
   BodyType,
@@ -40,6 +43,7 @@ import type {
   NotificationPrefs,
   ThemeMode,
   UserProfile,
+  VisualStyle,
 } from './types/calisthenics';
 
 type MenuModalKind = 'pros' | 'gear' | 'access' | 'options' | null;
@@ -152,10 +156,8 @@ export default function App() {
     getInitialNotifications
   );
   const [accessStatus, setAccessStatus] = useState<AccessStatus>('preview');
-  const [checkedIds, setCheckedIds] = useState<string[]>([]);
-  const [selectedDayIndex, setSelectedDayIndex] = useState(0);
 
-  // Sync browser back/forward between Website (/) and Live App (#app)
+  // Sync browser back/forward between Website (#site) and Live App (/)
   useEffect(() => {
     const onHashChange = () => setSurface(getSurfaceFromLocation());
     window.addEventListener('hashchange', onHashChange);
@@ -177,7 +179,7 @@ export default function App() {
     }
   };
 
-  // First 3 logins figure customization notification
+  // First 3 loads: dismissible avatar customization hint
   const [visitCount] = useState<number>(registerSessionVisit);
   const [figureCustomized, setFigureCustomized] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
@@ -205,8 +207,9 @@ export default function App() {
   const [figureModalOpen, setFigureModalOpen] = useState(false);
   const [activeModal, setActiveModal] = useState<MenuModalKind>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [exercisesDrawerOpen, setExercisesDrawerOpen] = useState(false);
 
-  // Mobile horizontal touch-swipe between Daily Plan (0) and My Life (1)
+  // Mobile horizontal touch-swipe between Workout (0) and My Life (1)
   const mobileScreen: 0 | 1 = activeScreen === 1 ? 1 : 0;
   const [swipeOffsetPx, setSwipeOffsetPx] = useState(0);
   const [isSwiping, setIsSwiping] = useState(false);
@@ -219,15 +222,19 @@ export default function App() {
     lastOffset: number;
   } | null>(null);
   const drawerSwipeStartX = useRef<number | null>(null);
+  const leftDrawerSwipeStartX = useRef<number | null>(null);
 
   useEffect(() => {
-    if (!mobileMenuOpen) return;
+    if (!mobileMenuOpen && !exercisesDrawerOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMobileMenuOpen(false);
+      if (e.key === 'Escape') {
+        setMobileMenuOpen(false);
+        setExercisesDrawerOpen(false);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mobileMenuOpen]);
+  }, [mobileMenuOpen, exercisesDrawerOpen]);
 
   const handleStageTouchStart = (e: TouchEvent<HTMLDivElement>) => {
     if (e.touches.length !== 1) return;
@@ -292,8 +299,18 @@ export default function App() {
     () => buildMultiDaySchedule(profile, lang),
     [profile, lang]
   );
-  const activeDay = multiDaySchedule[selectedDayIndex] ?? multiDaySchedule[0];
+  const activeDay = multiDaySchedule[0];
   const t = UI_COPY[lang];
+  const activePhenotype = profile.appearance.phenotype ?? 'europe';
+  const headerAvatar = getAvatarPortrait(profile.appearance);
+  const liveHeaderAvatarSrc = useRecoloredStudioImage(
+    headerAvatar.src,
+    profile.appearance.skinTone,
+    profile.appearance.outfitColor,
+    1.15,
+    true,
+    PHENOTYPES[activePhenotype].defaultSkin
+  );
 
   const figureNotifVisit =
     visitCount <= 3 && !figureCustomized && !figureNotifDismissed
@@ -382,10 +399,15 @@ export default function App() {
   const activeDemoItems =
     demoState?.source === 'library' ? libraryDemoItems : planDemoItems;
 
+  const startScreenExercise =
+    profile.equipment === 'kettlebell' && activeDay.exercises[1]
+      ? activeDay.exercises[1]
+      : activeDay.exercises[0];
+
   const previewAnimationId: ExerciseAnimationId =
     demoState && activeDemoItems[demoState.index]
       ? activeDemoItems[demoState.index].animationId
-      : activeDay.exercises[0]?.animationId ?? 'hip_back_mobility';
+      : startScreenExercise?.animationId ?? 'hip_back_mobility';
 
   const markFigureCustomized = () => {
     setFigureCustomized(true);
@@ -409,14 +431,11 @@ export default function App() {
     markFigureCustomized();
   };
 
-  const handleToggleChecked = (id: string) => {
-    setCheckedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  };
-
-  const handleMarkDone = (id: string) => {
-    setCheckedIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  const handleVisualStyleChange = (next: VisualStyle) => {
+    setProfile((prev) => ({
+      ...prev,
+      appearance: { ...prev.appearance, visualStyle: next },
+    }));
   };
 
   const handleSelectPlanExercise = (animationId: ExerciseAnimationId) => {
@@ -427,7 +446,6 @@ export default function App() {
   };
 
   const handleUpdatePlanFromLife = () => {
-    setCheckedIds([]);
     setPlanUpdatedFlash(true);
     setActiveScreen(0);
     window.setTimeout(() => setPlanUpdatedFlash(false), 1800);
@@ -445,15 +463,12 @@ export default function App() {
       return (
         <PhoneFrame highlighted={planUpdatedFlash}>
           <DailyPlanScreen
-            days={multiDaySchedule}
-            selectedDayIndex={selectedDayIndex}
-            onSelectDay={setSelectedDayIndex}
+            exercises={activeDay.exercises}
             profile={profile}
             lang={lang}
-            checkedIds={checkedIds}
             figureNotifVisit={figureNotifVisit}
-            onToggleChecked={handleToggleChecked}
             onSelectExerciseFullscreen={handleSelectPlanExercise}
+            onOpenExercisesDrawer={() => setExercisesDrawerOpen(true)}
             onStartWorkoutFullscreen={() => setWorkoutActive(true)}
             onOpenFigureModal={() => setFigureModalOpen(true)}
             onDismissFigureNotif={() => setFigureNotifDismissed(true)}
@@ -481,8 +496,10 @@ export default function App() {
         <MenuBlocksScreen
           lang={lang}
           theme={theme}
+          appearance={profile.appearance}
           accessStatus={accessStatus}
           notifications={notifications}
+          onOpenFigureModal={() => setFigureModalOpen(true)}
           onOpenPros={() => setActiveModal('pros')}
           onOpenGear={() => setActiveModal('gear')}
           onOpenAllDemos={() => setDemoState({ source: 'library', index: 0 })}
@@ -592,12 +609,28 @@ export default function App() {
               </div>
             </nav>
 
-            {/* Zone 3: Single Primary CTA + Mobile Hamburger Menu */}
-            <div className="flex items-center gap-1.5 shrink-0">
+            {/* Zone 3: Live Avatar Badge + Desktop CTA + Mobile Hamburger Menu */}
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setFigureModalOpen(true)}
+                aria-label={
+                  lang === 'nl' ? 'Avatar aanpassen' : 'Customize Avatar'
+                }
+                className="h-8 w-8 rounded-full overflow-hidden ring-2 ring-[#EA580C]/75 hover:ring-[#EA580C] shrink-0 cursor-pointer transition-all bg-[#0D100C]"
+              >
+                <img
+                  src={liveHeaderAvatarSrc}
+                  alt=""
+                  aria-hidden="true"
+                  referrerPolicy="no-referrer"
+                  className={`w-full h-full object-cover ${headerAvatar.posClass}`}
+                />
+              </button>
               <button
                 type="button"
                 onClick={() => setActiveModal('access')}
-                className="h-8 sm:h-9 px-3 sm:px-4 rounded-lg bg-[#EA580C] hover:bg-[#F97316] text-white text-[11px] sm:text-xs font-bold tracking-wide whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="hidden sm:inline-flex items-center h-9 px-4 rounded-lg bg-[#EA580C] hover:bg-[#F97316] text-white text-xs font-bold tracking-wide whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
                 {ctaLabel}
               </button>
@@ -750,8 +783,14 @@ export default function App() {
                   <MenuBlocksScreen
                     lang={lang}
                     theme={theme}
+                    appearance={profile.appearance}
                     accessStatus={accessStatus}
                     notifications={notifications}
+                    hideHeader
+                    onOpenFigureModal={() => {
+                      setMobileMenuOpen(false);
+                      setFigureModalOpen(true);
+                    }}
                     onOpenPros={() => {
                       setMobileMenuOpen(false);
                       setActiveModal('pros');
@@ -791,6 +830,112 @@ export default function App() {
               </div>
             </div>
           )}
+
+          {/* Left Slide-In Exercises Drawer */}
+          {exercisesDrawerOpen && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={t.screen1.exercisesBtn}
+              className="fixed inset-0 z-40 flex justify-start bg-black/60 backdrop-blur-[2px]"
+              onMouseDown={(e) => {
+                if (e.target === e.currentTarget) setExercisesDrawerOpen(false);
+              }}
+              onTouchStart={(e) => {
+                if (e.touches.length === 1) {
+                  leftDrawerSwipeStartX.current = e.touches[0].clientX;
+                }
+              }}
+              onTouchEnd={(e) => {
+                if (
+                  leftDrawerSwipeStartX.current !== null &&
+                  e.changedTouches.length === 1
+                ) {
+                  const dx =
+                    e.changedTouches[0].clientX - leftDrawerSwipeStartX.current;
+                  if (dx < -60) setExercisesDrawerOpen(false);
+                }
+                leftDrawerSwipeStartX.current = null;
+              }}
+            >
+              <div className="safe-pad w-[min(86vw,340px)] h-full bg-[#F5F6F2] dark:bg-[#10120F] border-r border-black/10 dark:border-white/10 shadow-2xl flex flex-col overflow-hidden">
+                <div className="flex items-center justify-between px-4 py-3 border-b border-black/10 dark:border-white/[0.08] shrink-0">
+                  <div className="flex items-center gap-2">
+                    <span className="font-display text-xl font-bold tracking-wider">
+                      {t.screen1.exercisesBtn}
+                    </span>
+                    <span className="font-mono text-[11px] tabular-nums text-[#3E5034] dark:text-[#9AB887]">
+                      {profile.duration}m
+                    </span>
+                    {profile.equipment === 'kettlebell' && (
+                      <span className="font-mono text-[11px] font-bold text-[#EA580C]">
+                        KB
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setExercisesDrawerOpen(false)}
+                    aria-label={t.modals.close}
+                    className="h-8 w-8 rounded-lg bg-black/5 dark:bg-white/[0.08] flex items-center justify-center cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="flex-1 min-h-0 overflow-y-auto px-3.5 py-3 space-y-2">
+                  {activeDay.exercises.map((ex) => (
+                    <div
+                      key={ex.id}
+                      className="rounded-xl border bg-white dark:bg-[#161914] border-black/10 dark:border-white/[0.08] hover:border-[#EA580C]/60 transition-colors flex items-center gap-2.5 px-3 py-2.5"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setExercisesDrawerOpen(false);
+                          handleSelectPlanExercise(ex.animationId);
+                        }}
+                        className="flex-1 min-w-0 text-left cursor-pointer"
+                      >
+                        <div className="text-xs font-semibold leading-snug truncate">
+                          {ex.order}. {ex.title}
+                        </div>
+                        <div className="font-mono text-[11px] tabular-nums text-[#EA580C] mt-0.5">
+                          {ex.prescription}
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setExercisesDrawerOpen(false);
+                          handleSelectPlanExercise(ex.animationId);
+                        }}
+                        aria-label={t.screen1.tapHint}
+                        className="w-7 h-7 rounded-lg bg-black/[0.04] dark:bg-white/[0.06] text-[#5C6458] dark:text-[#9EA699] hover:text-[#EA580C] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                      >
+                        <Maximize2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="px-3.5 py-3 border-t border-black/10 dark:border-white/[0.08] shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExercisesDrawerOpen(false);
+                      setWorkoutActive(true);
+                    }}
+                    className="w-full h-11 rounded-xl bg-[#EA580C] hover:bg-[#F97316] active:scale-[0.98] text-white font-display text-xl font-bold tracking-[0.12em] flex items-center justify-center gap-2 cursor-pointer transition-all"
+                  >
+                    <Play className="w-4 h-4 fill-current" />
+                    <span>{t.screen1.startBtn}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -818,7 +963,7 @@ export default function App() {
           lang={lang}
           onBodyTypeChange={handleBodyTypeChange}
           onOpenColorPicker={() => setFigureModalOpen(true)}
-          onExerciseDone={handleMarkDone}
+          onExerciseDone={() => {}}
           onClose={() => setWorkoutActive(false)}
         />
       )}
@@ -860,9 +1005,11 @@ export default function App() {
         <OptionsModal
           theme={theme}
           lang={lang}
+          visualStyle={profile.appearance.visualStyle ?? 'studio'}
           notifications={notifications}
           onChangeTheme={setTheme}
           onChangeLang={setLang}
+          onChangeVisualStyle={handleVisualStyleChange}
           onChangeNotifications={setNotifications}
           onOpenFigureModal={() => setFigureModalOpen(true)}
           onClose={() => setActiveModal(null)}

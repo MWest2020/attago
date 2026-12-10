@@ -1,12 +1,18 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Activity, Camera, Layers, Palette, Pause, Play, RotateCcw } from 'lucide-react';
-import { HAIR_COLORS, OUTFIT_COLORS, SKIN_TONES } from '../data/translations';
+import { Activity, Palette, Pause, Play, RotateCcw } from 'lucide-react';
+import {
+  HAIR_COLORS,
+  OUTFIT_COLORS,
+  PHENOTYPES,
+  SKIN_TONES,
+} from '../data/translations';
 import { useRecoloredStudioImage } from '../utils/recolorStudioImage';
 import type {
   BodyType,
   ExerciseAnimationId,
   FigureAppearance,
   Language,
+  PhenotypeId,
 } from '../types/calisthenics';
 
 interface Point {
@@ -83,6 +89,49 @@ const FEMALE_HIP_SET: NanoBananaFrameSet = {
   startLabel: { nl: 'Start · Neutraal', en: 'Start · Neutral' },
   midLabel: { nl: 'Mid · Heup naar voren', en: 'Mid · Shift Forward' },
   peakLabel: { nl: 'Piek · Heup openen', en: 'Peak · Open Hip' },
+};
+
+function makeSinglePoseHipSet(src: string): NanoBananaFrameSet {
+  return {
+    startSrc: src,
+    midSrc: src,
+    peakSrc: src,
+    outfitMaxRatio: 0.68,
+    startLabel: MALE_HIP_SET.startLabel,
+    midLabel: MALE_HIP_SET.midLabel,
+    peakLabel: MALE_HIP_SET.peakLabel,
+  };
+}
+
+const PHENOTYPE_HIP_SETS: Record<PhenotypeId, GenderedNanoBanana> = {
+  europe: {
+    male: MALE_HIP_SET,
+    female: FEMALE_HIP_SET,
+  },
+  africa: {
+    male: makeSinglePoseHipSet(
+      '/src/assets/images/studio_hip_africa_male_1796896007597.jpg'
+    ),
+    female: makeSinglePoseHipSet(
+      '/src/assets/images/studio_hip_africa_female_1796896006770.jpg'
+    ),
+  },
+  asia: {
+    male: makeSinglePoseHipSet(
+      '/src/assets/images/studio_hip_asia_male_1796896007792.jpg'
+    ),
+    female: makeSinglePoseHipSet(
+      '/src/assets/images/studio_hip_asia_female_1796896008617.jpg'
+    ),
+  },
+  latam: {
+    male: makeSinglePoseHipSet(
+      '/src/assets/images/studio_hip_latam_male_1796896010796.jpg'
+    ),
+    female: makeSinglePoseHipSet(
+      '/src/assets/images/studio_hip_latam_female_1796896010040.jpg'
+    ),
+  },
 };
 
 const MALE_PUSHUP_SET: NanoBananaFrameSet = {
@@ -164,6 +213,49 @@ const FEMALE_KETTLEBELL_SET: NanoBananaFrameSet = {
   startLabel: { nl: 'Start · Hip Hinge', en: 'Start · Hip Hinge' },
   midLabel: { nl: 'Mid · Heup-drive', en: 'Mid · Hip Drive' },
   peakLabel: { nl: 'Piek · Swing Lock', en: 'Peak · Swing Lock' },
+};
+
+function makeSinglePoseKbSet(src: string): NanoBananaFrameSet {
+  return {
+    startSrc: src,
+    midSrc: src,
+    peakSrc: src,
+    outfitMaxRatio: 0.64,
+    startLabel: MALE_KETTLEBELL_SET.startLabel,
+    midLabel: MALE_KETTLEBELL_SET.midLabel,
+    peakLabel: MALE_KETTLEBELL_SET.peakLabel,
+  };
+}
+
+const PHENOTYPE_KB_SETS: Record<PhenotypeId, GenderedNanoBanana> = {
+  europe: {
+    male: MALE_KETTLEBELL_SET,
+    female: FEMALE_KETTLEBELL_SET,
+  },
+  africa: {
+    male: makeSinglePoseKbSet(
+      '/src/assets/images/studio_kb_africa_male_1796929567051.jpg'
+    ),
+    female: makeSinglePoseKbSet(
+      '/src/assets/images/studio_kb_africa_female_1796929567764.jpg'
+    ),
+  },
+  asia: {
+    male: makeSinglePoseKbSet(
+      '/src/assets/images/studio_kb_asia_male_1796929566859.jpg'
+    ),
+    female: makeSinglePoseKbSet(
+      '/src/assets/images/studio_kb_asia_female_1796929567635.jpg'
+    ),
+  },
+  latam: {
+    male: makeSinglePoseKbSet(
+      '/src/assets/images/studio_kb_latam_male_1796929570857.jpg'
+    ),
+    female: makeSinglePoseKbSet(
+      '/src/assets/images/studio_kb_latam_female_1796929569792.jpg'
+    ),
+  },
 };
 
 const NANO_BANANA_ANIMATIONS: Record<ExerciseAnimationId, GenderedNanoBanana> = {
@@ -1651,7 +1743,6 @@ interface ExerciseAnimatorProps {
   lang: Language;
   fillContainer?: boolean;
   showControls?: boolean;
-  allowStudioToggle?: boolean;
   paused?: boolean;
   onBodyTypeChange?: (next: BodyType) => void;
   onOpenColorPicker?: () => void;
@@ -1663,18 +1754,43 @@ export function ExerciseAnimator({
   lang,
   fillContainer = false,
   showControls = false,
-  allowStudioToggle = true,
   paused: externalPaused = false,
   onBodyTypeChange,
   onOpenColorPicker,
 }: ExerciseAnimatorProps) {
   const uid = useId().replace(/:/g, '');
   const spec = ANIMATIONS[animationId] ?? ANIMATIONS.pushup_incline;
+  const activePhenotype: PhenotypeId = appearance.phenotype ?? 'europe';
+  const isKettlebellAnim =
+    animationId === 'kettlebell_swing' ||
+    animationId === 'kettlebell_goblet_squat';
   const genderedPair =
-    NANO_BANANA_ANIMATIONS[animationId] ?? NANO_BANANA_ANIMATIONS.pushup_incline;
-  const bananaPair = genderedPair[appearance.bodyType];
+    animationId === 'hip_back_mobility'
+      ? PHENOTYPE_HIP_SETS[activePhenotype]
+      : isKettlebellAnim
+        ? PHENOTYPE_KB_SETS[activePhenotype]
+        : (NANO_BANANA_ANIMATIONS[animationId] ??
+          NANO_BANANA_ANIMATIONS.pushup_incline);
+  const rawBananaPair = genderedPair[appearance.bodyType];
+  const bananaPair: NanoBananaFrameSet =
+    animationId === 'kettlebell_goblet_squat'
+      ? {
+          ...rawBananaPair,
+          startLabel: { nl: 'Start · Zakken', en: 'Start · Load' },
+          midLabel: { nl: 'Mid · Uitduwen', en: 'Mid · Drive Up' },
+          peakLabel: { nl: 'Piek · Lockout', en: 'Peak · Lockout' },
+        }
+      : rawBananaPair;
+  const isNativePhenotypeHero =
+    (animationId === 'hip_back_mobility' || isKettlebellAnim) &&
+    activePhenotype !== 'europe';
+  const nativeBaseSkin = isNativePhenotypeHero
+    ? PHENOTYPES[activePhenotype].defaultSkin
+    : 'warm_light';
+  const isSinglePoseStudio =
+    bananaPair.startSrc === bananaPair.midSrc &&
+    bananaPair.startSrc === bananaPair.peakSrc;
 
-  const [viewMode, setViewMode] = useState<'banana' | '2d'>('banana');
   const [bananaImgFailed, setBananaImgFailed] = useState(false);
   const [internalPaused, setInternalPaused] = useState(false);
   const [lockedPhase, setLockedPhase] = useState<'start' | 'mid' | 'peak' | null>(null);
@@ -1682,7 +1798,9 @@ export function ExerciseAnimator({
   const [speed, setSpeed] = useState<0.5 | 1 | 1.5>(1);
   const [progress, setProgress] = useState(0);
 
-  const activeView: 'banana' | '2d' = bananaImgFailed ? '2d' : viewMode;
+  const preferredStyle = appearance.visualStyle ?? 'studio';
+  const activeView: 'banana' | '2d' =
+    preferredStyle === 'schema' || bananaImgFailed ? '2d' : 'banana';
   const effectiveCycleMs =
     activeView === 'banana' ? NANO_BANANA_CYCLE_MS : spec.cycleMs;
 
@@ -1695,19 +1813,25 @@ export function ExerciseAnimator({
     bananaPair.startSrc,
     appearance.skinTone,
     appearance.outfitColor,
-    outfitCutoff
+    outfitCutoff,
+    false,
+    nativeBaseSkin
   );
   const liveMidSrc = useRecoloredStudioImage(
     bananaPair.midSrc,
     appearance.skinTone,
     appearance.outfitColor,
-    outfitCutoff
+    outfitCutoff,
+    false,
+    nativeBaseSkin
   );
   const livePeakSrc = useRecoloredStudioImage(
     bananaPair.peakSrc,
     appearance.skinTone,
     appearance.outfitColor,
-    outfitCutoff
+    outfitCutoff,
+    false,
+    nativeBaseSkin
   );
 
   useEffect(() => {
@@ -1719,7 +1843,7 @@ export function ExerciseAnimator({
 
   useEffect(() => {
     setBananaImgFailed(false);
-  }, [appearance.bodyType]);
+  }, [appearance.bodyType, activePhenotype]);
 
   useEffect(() => {
     if (isPaused) {
@@ -1898,7 +2022,7 @@ export function ExerciseAnimator({
             : 'aspect-[16/9] rounded-xl border border-black/10 dark:border-white/[0.08]'
         }`}
       >
-        {/* Top Stage Bar: Target Muscle Legend (Left) + Studio / 2D Schema Toggle (Right) */}
+        {/* Top Stage Bar: Target Muscle Legend */}
         <div className="absolute top-2 left-2.5 right-2.5 z-10 flex items-start justify-between gap-2 pointer-events-none">
           {showMuscles ? (
             <div className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1 px-2.5 py-1 rounded-md bg-[#11140F]/92 border border-white/12">
@@ -1925,85 +2049,73 @@ export function ExerciseAnimator({
           ) : (
             <div />
           )}
-
-          {allowStudioToggle && (
-            <div className="pointer-events-auto inline-flex items-center p-0.5 rounded-md bg-[#11140F]/94 border border-white/15 shrink-0">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setBananaImgFailed(false);
-                  setViewMode('banana');
-                }}
-                className={`px-2 py-0.5 rounded text-[10px] sm:text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1 ${
-                  activeView === 'banana'
-                    ? 'bg-[#EA580C] text-white'
-                    : 'text-[#C8CEC2] hover:text-white'
-                }`}
-              >
-                <Camera className="w-2.5 h-2.5" />
-                <span>Studio</span>
-              </button>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setViewMode('2d');
-                }}
-                className={`px-2 py-0.5 rounded text-[10px] sm:text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1 ${
-                  activeView === '2d'
-                    ? 'bg-[#EA580C] text-white'
-                    : 'text-[#C8CEC2] hover:text-white'
-                }`}
-              >
-                <Layers className="w-2.5 h-2.5" />
-                <span>Schema</span>
-              </button>
-            </div>
-          )}
         </div>
 
         {/* Primary Player: 3-Frame Nano Banana Studio Athlete with Live Outfit/Skin Recoloring */}
         {activeView === 'banana' ? (
           <div className="w-full h-full relative bg-[#0D100C] overflow-hidden">
-            <img
-              src={liveStartSrc}
-              alt={bananaPair.startLabel[lang]}
-              referrerPolicy="no-referrer"
-              onError={() => {
-                setBananaImgFailed(true);
-                setViewMode('2d');
-              }}
-              className={`absolute inset-0 w-full h-full object-center ${
-                fillContainer ? 'object-contain sm:object-cover' : 'object-cover'
-              } ${bananaPair.mirrorStart ? '-scale-x-100' : ''}`}
-            />
-            <img
-              src={liveMidSrc}
-              alt={bananaPair.midLabel[lang]}
-              referrerPolicy="no-referrer"
-              onError={() => {
-                setBananaImgFailed(true);
-                setViewMode('2d');
-              }}
-              className={`absolute inset-0 w-full h-full object-center will-change-[opacity] ${
-                fillContainer ? 'object-contain sm:object-cover' : 'object-cover'
-              }`}
-              style={{ opacity: midBlend }}
-            />
-            <img
-              src={livePeakSrc}
-              alt={bananaPair.peakLabel[lang]}
-              referrerPolicy="no-referrer"
-              onError={() => {
-                setBananaImgFailed(true);
-                setViewMode('2d');
-              }}
-              className={`absolute inset-0 w-full h-full object-center will-change-[opacity] ${
-                fillContainer ? 'object-contain sm:object-cover' : 'object-cover'
-              }`}
-              style={{ opacity: peakBlend }}
-            />
+            {isSinglePoseStudio ? (
+              (() => {
+                const drive = midBlend * 0.45 + peakBlend * 0.55;
+                const shiftX = drive * 12;
+                const shiftY = drive * 2.5;
+                const zoom = 1.02 + drive * 0.035;
+                return (
+                  <img
+                    src={liveStartSrc}
+                    alt={captionText}
+                    referrerPolicy="no-referrer"
+                    onError={() => {
+                      setBananaImgFailed(true);
+                    }}
+                    className={`absolute inset-0 w-full h-full object-center will-change-transform ${
+                      fillContainer ? 'object-contain' : 'object-cover'
+                    }`}
+                    style={{
+                      transform: `translate3d(${shiftX.toFixed(1)}px, ${shiftY.toFixed(1)}px, 0) scale(${zoom.toFixed(3)})`,
+                    }}
+                  />
+                );
+              })()
+            ) : (
+              <>
+                <img
+                  src={liveStartSrc}
+                  alt={bananaPair.startLabel[lang]}
+                  referrerPolicy="no-referrer"
+                  onError={() => {
+                    setBananaImgFailed(true);
+                  }}
+                  className={`absolute inset-0 w-full h-full object-center ${
+                    fillContainer ? 'object-contain' : 'object-cover'
+                  } ${bananaPair.mirrorStart ? '-scale-x-100' : ''}`}
+                />
+                <img
+                  src={liveMidSrc}
+                  alt={bananaPair.midLabel[lang]}
+                  referrerPolicy="no-referrer"
+                  onError={() => {
+                    setBananaImgFailed(true);
+                  }}
+                  className={`absolute inset-0 w-full h-full object-center will-change-[opacity] ${
+                    fillContainer ? 'object-contain' : 'object-cover'
+                  }`}
+                  style={{ opacity: midBlend }}
+                />
+                <img
+                  src={livePeakSrc}
+                  alt={bananaPair.peakLabel[lang]}
+                  referrerPolicy="no-referrer"
+                  onError={() => {
+                    setBananaImgFailed(true);
+                  }}
+                  className={`absolute inset-0 w-full h-full object-center will-change-[opacity] ${
+                    fillContainer ? 'object-contain' : 'object-cover'
+                  }`}
+                  style={{ opacity: peakBlend }}
+                />
+              </>
+            )}
             <div className="absolute inset-0 bg-gradient-to-t from-black/72 via-transparent to-black/25 pointer-events-none" />
 
             {/* Interactive 1-Tap Start / Mid / Peak Phase Stepper */}

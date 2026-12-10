@@ -85,7 +85,7 @@ export function LandingSite({
   onToggleLang,
 }: LandingSiteProps) {
   const isNl = lang === 'nl';
-  const [heroDemo, setHeroDemo] = useState<ExerciseAnimationId>('kettlebell_swing');
+  const [heroDemo, setHeroDemo] = useState<ExerciseAnimationId>('hip_back_mobility');
   const [copiedEmail, setCopiedEmail] = useState(false);
 
   const handleCopyEmail = () => {
@@ -151,7 +151,7 @@ export function LandingSite({
             href="#top"
             className="font-display text-xl sm:text-2xl font-bold tracking-[0.09em] whitespace-nowrap shrink-0"
           >
-            COMBAT CALISTHENICS
+            ATTAGO
           </a>
 
           <nav
@@ -577,7 +577,7 @@ export function LandingSite({
         <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#596154] dark:text-[#939A8E]">
           <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-4 text-center sm:text-left">
             <span className="font-display text-base font-bold tracking-wider text-[#141712] dark:text-[#F3F4F0]">
-              COMBAT CALISTHENICS
+              ATTAGO
             </span>
             <span>
               {isNl

@@ -3,6 +3,7 @@ import type {
   Difficulty,
   ExerciseAnimationId,
   ExerciseItem,
+  FigureAppearance,
   FocusTarget,
   GearItem,
   GeneratedPlan,
@@ -10,6 +11,7 @@ import type {
   Language,
   Occupation,
   OutfitColorId,
+  PhenotypeId,
   SkinToneId,
   UserProfile,
 } from '../types/calisthenics';
@@ -154,12 +156,73 @@ export const OUTFIT_COLORS: Record<
   },
 };
 
+export const PHENOTYPES: Record<
+  PhenotypeId,
+  {
+    label: { nl: string; en: string };
+    defaultSkin: SkinToneId;
+    defaultHair: HairColorId;
+    malePortrait: string;
+    femalePortrait: string;
+    portraitPos: string;
+  }
+> = {
+  europe: {
+    label: { nl: 'Europa', en: 'Europe' },
+    defaultSkin: 'warm_light',
+    defaultHair: 'brown',
+    malePortrait: '/src/assets/images/coach_rik_portrait_1796592209310.jpg',
+    femalePortrait: '/src/assets/images/coach_sanne_portrait_1796592210153.jpg',
+    portraitPos: 'object-[50%_20%]',
+  },
+  africa: {
+    label: { nl: 'Afrika', en: 'Africa' },
+    defaultSkin: 'deep',
+    defaultHair: 'black',
+    malePortrait: '/src/assets/images/avatar_africa_male_1796895608608.jpg',
+    femalePortrait: '/src/assets/images/avatar_africa_female_1796895609696.jpg',
+    portraitPos: 'object-top',
+  },
+  asia: {
+    label: { nl: 'Azië', en: 'Asia' },
+    defaultSkin: 'warm_light',
+    defaultHair: 'black',
+    malePortrait: '/src/assets/images/avatar_asia_male_1796895607411.jpg',
+    femalePortrait: '/src/assets/images/avatar_asia_female_1796895609605.jpg',
+    portraitPos: 'object-top',
+  },
+  latam: {
+    label: { nl: 'Med. / Latijns', en: 'Med / Latin' },
+    defaultSkin: 'olive',
+    defaultHair: 'black',
+    malePortrait: '/src/assets/images/avatar_latam_male_1796895613903.jpg',
+    femalePortrait: '/src/assets/images/avatar_latam_female_1796895612330.jpg',
+    portraitPos: 'object-top',
+  },
+};
+
+export function getAvatarPortrait(appearance: FigureAppearance): {
+  src: string;
+  posClass: string;
+} {
+  const spec = PHENOTYPES[appearance.phenotype ?? 'europe'] ?? PHENOTYPES.europe;
+  return {
+    src:
+      appearance.bodyType === 'female'
+        ? spec.femalePortrait
+        : spec.malePortrait,
+    posClass: spec.portraitPos,
+  };
+}
+
 export const DEFAULT_PROFILE: UserProfile = {
   appearance: {
     bodyType: 'male',
+    phenotype: 'europe',
     skinTone: 'warm_light',
     hairColor: 'brown',
     outfitColor: 'olive',
+    visualStyle: 'studio',
   },
   intensity: 4,
   duration: 20,
@@ -172,9 +235,9 @@ export const DEFAULT_PROFILE: UserProfile = {
 
 export const UI_COPY = {
   nl: {
-    brand: 'COMBAT CALISTHENICS',
+    brand: 'ATTAGO',
     topBar: {
-      screenTabs: ['1. Dagelijks Plan', '2. Mijn Leven', '3. Menu'],
+      screenTabs: ['Training', 'Mijn Leven', 'Menu'],
       modeFlatlay: '3 Schermen',
       modeFocus: '1 Scherm',
       ctaTrial: '7 Dagen Gratis',
@@ -182,10 +245,11 @@ export const UI_COPY = {
       ctaLifetimeActive: 'Lifetime Actief',
     },
     screen1: {
-      title: 'JOUW DAGELIJKS PLAN',
+      title: 'ATTAGO',
+      exercisesBtn: 'Oefeningen',
       tapHint: 'Tik op een oefening voor volledig scherm',
-      startBtn: 'START WORKOUT',
-      restartBtn: 'OPNIEUW STARTEN',
+      startBtn: 'GO',
+      restartBtn: 'GO',
       figureNotifTitle: (visit: number) =>
         `Tip (${visit}/3): Pas je figuur & kleuren aan`,
       figureNotifCta: 'Aanpassen',
@@ -284,7 +348,7 @@ export const UI_COPY = {
       prosSub: 'Gekoppeld aan jouw profiel op scherm 2. We zoeken nu trainers & sportfysio’s voor de lancering.',
       prosWantedTitle: 'Gezocht: Trainers, Sportfysio’s & Instagram Profielen',
       prosWantedBody:
-        'Ben je calisthenics-coach, sportfysiotherapeut of personal trainer en wil je met jouw Instagram-profiel en persoonlijke reviews in Combat Calisthenics staan? Stuur een bericht naar:',
+        'Ben je calisthenics-coach, sportfysiotherapeut of personal trainer en wil je met jouw Instagram-profiel en persoonlijke reviews in Attago staan? Stuur een bericht naar:',
       gearTitle: 'Approved Gear (Gezocht)',
       gearSub: 'Alleen zelf geteste calisthenics- en kettlebell-spullen komen in deze shop.',
       gearWantedTitle: 'Gezocht: Goedgekeurde Spullen & Partner-merken',
@@ -330,9 +394,9 @@ export const UI_COPY = {
     },
   },
   en: {
-    brand: 'COMBAT CALISTHENICS',
+    brand: 'ATTAGO',
     topBar: {
-      screenTabs: ['1. Daily Plan', '2. My Life', '3. Menu'],
+      screenTabs: ['Workout', 'My Life', 'Menu'],
       modeFlatlay: '3 Screens',
       modeFocus: '1 Screen',
       ctaTrial: '7-Day Free Trial',
@@ -340,10 +404,11 @@ export const UI_COPY = {
       ctaLifetimeActive: 'Lifetime Active',
     },
     screen1: {
-      title: 'YOUR DAILY PLAN',
+      title: 'ATTAGO',
+      exercisesBtn: 'Exercises',
       tapHint: 'Tap any exercise for full-screen demo',
-      startBtn: 'START WORKOUT',
-      restartBtn: 'RESTART SESSION',
+      startBtn: 'GO',
+      restartBtn: 'GO',
       figureNotifTitle: (visit: number) =>
         `Tip (${visit}/3): Customize your athlete & colors`,
       figureNotifCta: 'Customize',
@@ -442,7 +507,7 @@ export const UI_COPY = {
       prosSub: 'Matched to your lifestyle on Screen 2. Currently recruiting trainers & sports physios for launch.',
       prosWantedTitle: 'Wanted: Trainers, Sports Physios & Instagram Profiles',
       prosWantedBody:
-        'Are you a calisthenics coach, sports physio, or personal trainer interested in featuring your Instagram profile and form reviews inside Combat Calisthenics? Send a message to:',
+        'Are you a calisthenics coach, sports physio, or personal trainer interested in featuring your Instagram profile and form reviews inside Attago? Send a message to:',
       gearTitle: 'Approved Gear (Wanted)',
       gearSub: 'Only personally tested calisthenics and kettlebell gear will be featured here.',
       gearWantedTitle: 'Wanted: Approved Gear & Partner Brands',

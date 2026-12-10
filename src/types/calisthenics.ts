@@ -7,12 +7,16 @@ export type BodyType = 'male' | 'female';
 export type SkinToneId = 'light' | 'warm_light' | 'olive' | 'brown' | 'deep';
 export type HairColorId = 'black' | 'brown' | 'blonde' | 'auburn' | 'grey';
 export type OutfitColorId = 'olive' | 'black' | 'orange' | 'navy' | 'sand';
+export type PhenotypeId = 'europe' | 'africa' | 'asia' | 'latam';
+export type VisualStyle = 'studio' | 'schema';
 
 export interface FigureAppearance {
   bodyType: BodyType;
+  phenotype?: PhenotypeId;
   skinTone: SkinToneId;
   hairColor: HairColorId;
   outfitColor: OutfitColorId;
+  visualStyle?: VisualStyle;
 }
 
 export type Difficulty = 'rookie' | 'operator' | 'veteran';

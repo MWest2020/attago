@@ -125,13 +125,43 @@ interface SkinTransform {
   hDelta: number;
 }
 
-const SKIN_TRANSFORMS: Record<SkinToneId, SkinTransform | null> = {
-  light: { lScale: 1.07, lOffset: 0.065, sDelta: -0.05, hDelta: 2 },
-  warm_light: null,
-  olive: { lScale: 0.91, lOffset: -0.025, sDelta: 0.04, hDelta: 4 },
-  brown: { lScale: 0.72, lOffset: -0.055, sDelta: 0.05, hDelta: -2 },
-  deep: { lScale: 0.52, lOffset: -0.065, sDelta: 0.02, hDelta: -3 },
+const SKIN_RANK: Record<SkinToneId, number> = {
+  light: 0,
+  warm_light: 1,
+  olive: 2,
+  brown: 3,
+  deep: 4,
 };
+
+function getRelativeSkinTransform(
+  target: SkinToneId,
+  base: SkinToneId
+): SkinTransform | null {
+  const delta = SKIN_RANK[target] - SKIN_RANK[base];
+  if (delta === 0) return null;
+
+  switch (delta) {
+    case -4:
+      return { lScale: 1.48, lOffset: 0.22, sDelta: -0.08, hDelta: 4 };
+    case -3:
+      return { lScale: 1.36, lOffset: 0.16, sDelta: -0.06, hDelta: 3 };
+    case -2:
+      return { lScale: 1.24, lOffset: 0.11, sDelta: -0.04, hDelta: 2 };
+    case -1:
+      return { lScale: 1.12, lOffset: 0.08, sDelta: -0.06, hDelta: 2 };
+    case 1:
+      return { lScale: 0.88, lOffset: -0.035, sDelta: 0.05, hDelta: 4 };
+    case 2:
+      return { lScale: 0.66, lOffset: -0.06, sDelta: 0.06, hDelta: -2 };
+    case 3:
+      return { lScale: 0.44, lOffset: -0.07, sDelta: 0.03, hDelta: -3 };
+    case 4:
+    default:
+      return delta < 0
+        ? { lScale: 1.48, lOffset: 0.22, sDelta: -0.08, hDelta: 4 }
+        : { lScale: 0.38, lOffset: -0.075, sDelta: 0.02, hDelta: -3 };
+  }
+}
 
 function transformOutfitHsl(
   outfitColor: OutfitColorId,
@@ -141,24 +171,24 @@ function transformOutfitHsl(
 ): [number, number, number] {
   switch (outfitColor) {
     case 'black':
-      return [h, s * 0.12, clamp(l * 0.36, 0.05, 0.28)];
+      return [h, s * 0.1, clamp(l * 0.34, 0.05, 0.26)];
     case 'navy':
       return [
         216,
-        clamp(s * 1.35 + 0.36, 0.42, 0.72),
-        clamp(l * 0.8, 0.1, 0.54),
+        clamp(s * 1.4 + 0.38, 0.44, 0.74),
+        clamp(l * 0.78, 0.1, 0.52),
       ];
     case 'sand':
       return [
         37,
-        clamp(s * 0.9 + 0.19, 0.24, 0.44),
-        clamp(l * 1.38 + 0.09, 0.26, 0.78),
+        clamp(s * 0.92 + 0.2, 0.24, 0.46),
+        clamp(l * 1.4 + 0.1, 0.28, 0.8),
       ];
     case 'orange':
       return [
         20,
-        clamp(s * 1.55 + 0.46, 0.56, 0.84),
-        clamp(l * 1.08 + 0.02, 0.18, 0.66),
+        clamp(s * 1.6 + 0.48, 0.58, 0.86),
+        clamp(l * 1.1 + 0.03, 0.18, 0.66),
       ];
     case 'olive':
     default:
@@ -170,17 +200,19 @@ async function processStudioImage(
   src: string,
   skinTone: SkinToneId,
   outfitColor: OutfitColorId,
-  outfitMaxRatio: number
+  outfitMaxRatio: number,
+  fullWidth: boolean,
+  baseSkin: SkinToneId
 ): Promise<string> {
   const needsOutfit = outfitColor !== 'olive';
-  const skinCfg = SKIN_TRANSFORMS[skinTone];
+  const skinCfg = getRelativeSkinTransform(skinTone, baseSkin);
   const needsSkin = skinCfg !== null;
 
   if (!needsOutfit && !needsSkin) {
     return src;
   }
 
-  const cacheKey = `${src}|${skinTone}|${outfitColor}|${outfitMaxRatio}`;
+  const cacheKey = `${src}|${skinTone}|${outfitColor}|${outfitMaxRatio}|${fullWidth ? 1 : 0}|${baseSkin}`;
   const cached = resultCache.get(cacheKey);
   if (cached) return cached;
 
@@ -201,17 +233,20 @@ async function processStudioImage(
   const imageData = ctx.getImageData(0, 0, w, h);
   const data = imageData.data;
 
-  // Exclude floor mat/turf at bottom & far-edge props so only the athlete's garment & skin adapt
-  const minX = Math.round(w * 0.14);
-  const maxX = Math.round(w * 0.86);
-  const outfitFadeStartY = Math.round(h * (outfitMaxRatio - 0.06));
-  const outfitMaxY = Math.round(h * outfitMaxRatio);
+  // Exclude floor mat/turf at bottom & far-edge props on full-body gym scenes; keep full width on close-up portraits
+  const minX = fullWidth ? 0 : Math.round(w * 0.12);
+  const maxX = fullWidth ? w : Math.round(w * 0.88);
+  const fullHeightOutfit = outfitMaxRatio >= 1;
+  const outfitFadeStartY = fullHeightOutfit
+    ? h
+    : Math.round(h * (outfitMaxRatio - 0.06));
+  const outfitMaxY = fullHeightOutfit ? h : Math.round(h * outfitMaxRatio);
 
   for (let y = 0; y < h; y++) {
     const rowOffset = y * w * 4;
     const allowOutfitRow = needsOutfit && y < outfitMaxY;
     const outfitYWeight =
-      y <= outfitFadeStartY
+      fullHeightOutfit || y <= outfitFadeStartY
         ? 1
         : 1 - smoothstep(outfitFadeStartY, outfitMaxY, y);
 
@@ -221,15 +256,15 @@ async function processStudioImage(
       const g = data[idx + 1];
       const b = data[idx + 2];
 
-      // Fast skip for dark matte charcoal studio walls & dark shadows
-      if (r < 28 && g < 30 && b < 28) continue;
+      // Fast skip for dark matte charcoal studio walls & deep background shadows
+      if (r < 24 && g < 26 && b < 24) continue;
 
       const [hue, sat, lig] = rgbToHsl(r, g, b);
 
       // Strictly preserve glowing fiery orange / amber anatomical muscle highlights
       const isGlowingMuscle =
-        ((hue <= 44 || hue >= 344) && sat >= 0.55) ||
-        (r > 195 && r - b > 110 && g < 176);
+        ((hue <= 40 || hue >= 344) && sat >= 0.62) ||
+        (r > 205 && r - b > 125 && g < 170);
       if (isGlowingMuscle) continue;
 
       let outH = hue;
@@ -240,19 +275,19 @@ async function processStudioImage(
       // 1. Selective Olive Tactical Top recolor (preserves studio lighting & fabric folds)
       if (
         allowOutfitRow &&
-        hue >= 50 &&
-        hue <= 160 &&
-        sat >= 0.055 &&
-        lig >= 0.1 &&
-        lig <= 0.78 &&
-        g >= r * 0.94 &&
-        g > b * 1.03
+        hue >= 46 &&
+        hue <= 165 &&
+        sat >= 0.045 &&
+        lig >= 0.08 &&
+        lig <= 0.82 &&
+        g >= r * 0.92 &&
+        g > b * 1.02
       ) {
         const hWeight =
-          smoothstep(50, 66, hue) * (1 - smoothstep(134, 160, hue));
-        const sWeight = smoothstep(0.055, 0.13, sat);
+          smoothstep(46, 62, hue) * (1 - smoothstep(138, 165, hue));
+        const sWeight = smoothstep(0.045, 0.11, sat);
         const lWeight =
-          smoothstep(0.1, 0.17, lig) * (1 - smoothstep(0.68, 0.78, lig));
+          smoothstep(0.08, 0.15, lig) * (1 - smoothstep(0.72, 0.82, lig));
         const wOutfit = hWeight * sWeight * lWeight * outfitYWeight;
 
         if (wOutfit > 0.02) {
@@ -264,33 +299,33 @@ async function processStudioImage(
         }
       }
 
-      // 2. Clean skin-tone adjustment (strictly avoids dark hair/shadows & glowing muscles)
+      // 2. Clean skin-tone adjustment (handles warm studio highlights & shaded limbs while protecting glowing muscles)
       if (
         needsSkin &&
         skinCfg &&
         blendWeight < 0.35 &&
-        hue >= 8 &&
-        hue <= 42 &&
-        sat >= 0.13 &&
-        sat <= 0.53 &&
-        lig >= 0.25 &&
-        lig <= 0.85 &&
-        r > g + 7 &&
-        g >= b - 2 &&
-        r - b < 115
+        hue >= 5 &&
+        hue <= 44 &&
+        sat >= 0.1 &&
+        sat <= 0.68 &&
+        lig >= 0.15 &&
+        lig <= 0.88 &&
+        r > g + 4 &&
+        g >= b - 3 &&
+        r - b < 135
       ) {
         const hWeight =
-          smoothstep(8, 15, hue) * (1 - smoothstep(34, 42, hue));
+          smoothstep(5, 13, hue) * (1 - smoothstep(35, 44, hue));
         const sWeight =
-          smoothstep(0.13, 0.21, sat) * (1 - smoothstep(0.45, 0.53, sat));
+          smoothstep(0.1, 0.18, sat) * (1 - smoothstep(0.56, 0.68, sat));
         const lWeight =
-          smoothstep(0.25, 0.34, lig) * (1 - smoothstep(0.77, 0.85, lig));
+          smoothstep(0.15, 0.25, lig) * (1 - smoothstep(0.78, 0.88, lig));
         const wSkin = hWeight * sWeight * lWeight * (1 - blendWeight);
 
         if (wSkin > 0.02) {
           outH = hue + skinCfg.hDelta;
-          outS = clamp(sat + skinCfg.sDelta, 0.08, 0.55);
-          outL = clamp(lig * skinCfg.lScale + skinCfg.lOffset, 0.12, 0.9);
+          outS = clamp(sat + skinCfg.sDelta, 0.08, 0.62);
+          outL = clamp(lig * skinCfg.lScale + skinCfg.lOffset, 0.1, 0.92);
           blendWeight = wSkin;
         }
       }
@@ -316,17 +351,19 @@ async function processStudioImage(
 }
 
 /**
- * Returns a live recolored Studio image URL matching outfitColor & skinTone.
+ * Returns a live recolored Studio image URL matching outfitColor & skinTone relative to the photo's baseSkin.
  * Hair pixel-tinting is intentionally skipped in Studio mode to prevent body-hair/shadow artifacts.
  */
 export function useRecoloredStudioImage(
   src: string,
   skinTone: SkinToneId,
   outfitColor: OutfitColorId,
-  outfitMaxRatio = 0.72
+  outfitMaxRatio = 0.72,
+  fullWidth = false,
+  baseSkin: SkinToneId = 'warm_light'
 ): string {
-  const isBaseline = outfitColor === 'olive' && skinTone === 'warm_light';
-  const cacheKey = `${src}|${skinTone}|${outfitColor}|${outfitMaxRatio}`;
+  const isBaseline = outfitColor === 'olive' && skinTone === baseSkin;
+  const cacheKey = `${src}|${skinTone}|${outfitColor}|${outfitMaxRatio}|${fullWidth ? 1 : 0}|${baseSkin}`;
 
   const [resolved, setResolved] = useState<{ key: string; url: string }>(() => ({
     key: cacheKey,
@@ -346,7 +383,14 @@ export function useRecoloredStudioImage(
     }
 
     let cancelled = false;
-    processStudioImage(src, skinTone, outfitColor, outfitMaxRatio)
+    processStudioImage(
+      src,
+      skinTone,
+      outfitColor,
+      outfitMaxRatio,
+      fullWidth,
+      baseSkin
+    )
       .then((nextUrl) => {
         if (!cancelled) setResolved({ key: cacheKey, url: nextUrl });
       })
@@ -357,7 +401,16 @@ export function useRecoloredStudioImage(
     return () => {
       cancelled = true;
     };
-  }, [src, skinTone, outfitColor, outfitMaxRatio, isBaseline, cacheKey]);
+  }, [
+    src,
+    skinTone,
+    outfitColor,
+    outfitMaxRatio,
+    fullWidth,
+    baseSkin,
+    isBaseline,
+    cacheKey,
+  ]);
 
   if (isBaseline) return src;
   const cachedNow = resultCache.get(cacheKey);
