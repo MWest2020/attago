@@ -91,11 +91,14 @@ const FEMALE_HIP_SET: NanoBananaFrameSet = {
   peakLabel: { nl: 'Piek · Heup openen', en: 'Peak · Open Hip' },
 };
 
-function makeSinglePoseHipSet(src: string): NanoBananaFrameSet {
+function makeTwoPoseHipSet(
+  startSrc: string,
+  peakSrc: string
+): NanoBananaFrameSet {
   return {
-    startSrc: src,
-    midSrc: src,
-    peakSrc: src,
+    startSrc,
+    midSrc: peakSrc,
+    peakSrc,
     outfitMaxRatio: 0.68,
     startLabel: MALE_HIP_SET.startLabel,
     midLabel: MALE_HIP_SET.midLabel,
@@ -109,27 +112,33 @@ const PHENOTYPE_HIP_SETS: Record<PhenotypeId, GenderedNanoBanana> = {
     female: FEMALE_HIP_SET,
   },
   africa: {
-    male: makeSinglePoseHipSet(
-      '/src/assets/images/studio_hip_africa_male_1796896007597.jpg'
+    male: makeTwoPoseHipSet(
+      '/src/assets/images/studio_hip_africa_male_1796896007597.jpg',
+      '/src/assets/images/studio_hip_africa_male_peak_1796940061908.jpg'
     ),
-    female: makeSinglePoseHipSet(
-      '/src/assets/images/studio_hip_africa_female_1796896006770.jpg'
+    female: makeTwoPoseHipSet(
+      '/src/assets/images/studio_hip_africa_female_1796896006770.jpg',
+      '/src/assets/images/studio_hip_africa_female_peak_1796940062681.jpg'
     ),
   },
   asia: {
-    male: makeSinglePoseHipSet(
-      '/src/assets/images/studio_hip_asia_male_1796896007792.jpg'
+    male: makeTwoPoseHipSet(
+      '/src/assets/images/studio_hip_asia_male_1796896007792.jpg',
+      '/src/assets/images/studio_hip_asia_male_peak_1796940064063.jpg'
     ),
-    female: makeSinglePoseHipSet(
-      '/src/assets/images/studio_hip_asia_female_1796896008617.jpg'
+    female: makeTwoPoseHipSet(
+      '/src/assets/images/studio_hip_asia_female_1796896008617.jpg',
+      '/src/assets/images/studio_hip_asia_female_peak_1796940065457.jpg'
     ),
   },
   latam: {
-    male: makeSinglePoseHipSet(
-      '/src/assets/images/studio_hip_latam_male_1796896010796.jpg'
+    male: makeTwoPoseHipSet(
+      '/src/assets/images/studio_hip_latam_male_1796896010796.jpg',
+      '/src/assets/images/studio_hip_latam_male_peak_1796940066041.jpg'
     ),
-    female: makeSinglePoseHipSet(
-      '/src/assets/images/studio_hip_latam_female_1796896010040.jpg'
+    female: makeTwoPoseHipSet(
+      '/src/assets/images/studio_hip_latam_female_1796896010040.jpg',
+      '/src/assets/images/studio_hip_latam_female_peak_1796940065072.jpg'
     ),
   },
 };
@@ -215,11 +224,14 @@ const FEMALE_KETTLEBELL_SET: NanoBananaFrameSet = {
   peakLabel: { nl: 'Piek · Swing Lock', en: 'Peak · Swing Lock' },
 };
 
-function makeSinglePoseKbSet(src: string): NanoBananaFrameSet {
+function makeTwoPoseKbSet(
+  startSrc: string,
+  peakSrc: string
+): NanoBananaFrameSet {
   return {
-    startSrc: src,
-    midSrc: src,
-    peakSrc: src,
+    startSrc,
+    midSrc: peakSrc,
+    peakSrc,
     outfitMaxRatio: 0.64,
     startLabel: MALE_KETTLEBELL_SET.startLabel,
     midLabel: MALE_KETTLEBELL_SET.midLabel,
@@ -233,26 +245,32 @@ const PHENOTYPE_KB_SETS: Record<PhenotypeId, GenderedNanoBanana> = {
     female: FEMALE_KETTLEBELL_SET,
   },
   africa: {
-    male: makeSinglePoseKbSet(
+    male: makeTwoPoseKbSet(
+      '/src/assets/images/studio_kb_africa_male_start_1796940376773.jpg',
       '/src/assets/images/studio_kb_africa_male_1796929567051.jpg'
     ),
-    female: makeSinglePoseKbSet(
+    female: makeTwoPoseKbSet(
+      '/src/assets/images/studio_kb_africa_female_start_1796940379201.jpg',
       '/src/assets/images/studio_kb_africa_female_1796929567764.jpg'
     ),
   },
   asia: {
-    male: makeSinglePoseKbSet(
+    male: makeTwoPoseKbSet(
+      '/src/assets/images/studio_kb_asia_male_start_1796940380354.jpg',
       '/src/assets/images/studio_kb_asia_male_1796929566859.jpg'
     ),
-    female: makeSinglePoseKbSet(
+    female: makeTwoPoseKbSet(
+      '/src/assets/images/studio_kb_asia_female_start_1796940379622.jpg',
       '/src/assets/images/studio_kb_asia_female_1796929567635.jpg'
     ),
   },
   latam: {
-    male: makeSinglePoseKbSet(
+    male: makeTwoPoseKbSet(
+      '/src/assets/images/studio_kb_latam_male_start_1796940382652.jpg',
       '/src/assets/images/studio_kb_latam_male_1796929570857.jpg'
     ),
-    female: makeSinglePoseKbSet(
+    female: makeTwoPoseKbSet(
+      '/src/assets/images/studio_kb_latam_female_start_1796940382982.jpg',
       '/src/assets/images/studio_kb_latam_female_1796929569792.jpg'
     ),
   },
@@ -337,16 +355,16 @@ const NANO_BANANA_ANIMATIONS: Record<ExerciseAnimationId, GenderedNanoBanana> = 
   },
 };
 
-const NANO_BANANA_CYCLE_MS = 7800;
+const NANO_BANANA_CYCLE_MS = 4400;
 
 /**
- * Calm 3-frame Studio coaching cycle (Start -> Mid -> Peak -> Mid -> Start):
- *  - 0.00..0.22: Hold Start
- *  - 0.22..0.34: Smooth ease Start -> Mid
- *  - 0.34..0.44: Clear beat on Mid
- *  - 0.44..0.56: Smooth ease Mid -> Peak
- *  - 0.56..0.76: Hold Peak
- *  - 0.76..0.86: Smooth ease Peak -> Mid
+ * Lively 3-phase Studio coaching cycle (Start -> Mid -> Peak -> Mid -> Start):
+ *  - 0.00..0.14: Hold Start
+ *  - 0.14..0.32: Smooth ease Start -> Mid
+ *  - 0.32..0.42: Clear beat on Mid
+ *  - 0.42..0.58: Smooth ease Mid -> Peak
+ *  - 0.58..0.72: Hold Peak
+ *  - 0.72..0.86: Smooth ease Peak -> Mid
  *  - 0.86..1.00: Smooth ease Mid -> Start
  */
 function computeThreeFrameBlends(progress: number): {
@@ -355,19 +373,19 @@ function computeThreeFrameBlends(progress: number): {
   stage: 'start' | 'mid' | 'peak';
 } {
   const p = ((progress % 1) + 1) % 1;
-  if (p <= 0.22) return { midBlend: 0, peakBlend: 0, stage: 'start' };
-  if (p <= 0.34) {
-    const b = easeCosine((p - 0.22) / 0.12);
+  if (p <= 0.14) return { midBlend: 0, peakBlend: 0, stage: 'start' };
+  if (p <= 0.32) {
+    const b = easeCosine((p - 0.14) / 0.18);
     return { midBlend: b, peakBlend: 0, stage: b >= 0.5 ? 'mid' : 'start' };
   }
-  if (p <= 0.44) return { midBlend: 1, peakBlend: 0, stage: 'mid' };
-  if (p <= 0.56) {
-    const b = easeCosine((p - 0.44) / 0.12);
+  if (p <= 0.42) return { midBlend: 1, peakBlend: 0, stage: 'mid' };
+  if (p <= 0.58) {
+    const b = easeCosine((p - 0.42) / 0.16);
     return { midBlend: 1, peakBlend: b, stage: b >= 0.5 ? 'peak' : 'mid' };
   }
-  if (p <= 0.76) return { midBlend: 1, peakBlend: 1, stage: 'peak' };
+  if (p <= 0.72) return { midBlend: 1, peakBlend: 1, stage: 'peak' };
   if (p <= 0.86) {
-    const b = 1 - easeCosine((p - 0.76) / 0.1);
+    const b = 1 - easeCosine((p - 0.72) / 0.14);
     return { midBlend: 1, peakBlend: b, stage: b >= 0.5 ? 'peak' : 'mid' };
   }
   const b = 1 - easeCosine((p - 0.86) / 0.14);
@@ -1787,9 +1805,9 @@ export function ExerciseAnimator({
   const nativeBaseSkin = isNativePhenotypeHero
     ? PHENOTYPES[activePhenotype].defaultSkin
     : 'warm_light';
-  const isSinglePoseStudio =
-    bananaPair.startSrc === bananaPair.midSrc &&
-    bananaPair.startSrc === bananaPair.peakSrc;
+  const isTwoPoseStudio =
+    bananaPair.startSrc !== bananaPair.peakSrc &&
+    bananaPair.midSrc === bananaPair.peakSrc;
 
   const [bananaImgFailed, setBananaImgFailed] = useState(false);
   const [internalPaused, setInternalPaused] = useState(false);
@@ -2054,27 +2072,35 @@ export function ExerciseAnimator({
         {/* Primary Player: 3-Frame Nano Banana Studio Athlete with Live Outfit/Skin Recoloring */}
         {activeView === 'banana' ? (
           <div className="w-full h-full relative bg-[#0D100C] overflow-hidden">
-            {isSinglePoseStudio ? (
+            {isTwoPoseStudio ? (
               (() => {
-                const drive = midBlend * 0.45 + peakBlend * 0.55;
-                const shiftX = drive * 12;
-                const shiftY = drive * 2.5;
-                const zoom = 1.02 + drive * 0.035;
+                const twoFrameBlend = midBlend * 0.48 + peakBlend * 0.52;
                 return (
-                  <img
-                    src={liveStartSrc}
-                    alt={captionText}
-                    referrerPolicy="no-referrer"
-                    onError={() => {
-                      setBananaImgFailed(true);
-                    }}
-                    className={`absolute inset-0 w-full h-full object-center will-change-transform ${
-                      fillContainer ? 'object-contain' : 'object-cover'
-                    }`}
-                    style={{
-                      transform: `translate3d(${shiftX.toFixed(1)}px, ${shiftY.toFixed(1)}px, 0) scale(${zoom.toFixed(3)})`,
-                    }}
-                  />
+                  <>
+                    <img
+                      src={liveStartSrc}
+                      alt={bananaPair.startLabel[lang]}
+                      referrerPolicy="no-referrer"
+                      onError={() => {
+                        setBananaImgFailed(true);
+                      }}
+                      className={`absolute inset-0 w-full h-full object-center ${
+                        fillContainer ? 'object-contain' : 'object-cover'
+                      }`}
+                    />
+                    <img
+                      src={livePeakSrc}
+                      alt={bananaPair.peakLabel[lang]}
+                      referrerPolicy="no-referrer"
+                      onError={() => {
+                        setBananaImgFailed(true);
+                      }}
+                      className={`absolute inset-0 w-full h-full object-center will-change-[opacity] ${
+                        fillContainer ? 'object-contain' : 'object-cover'
+                      }`}
+                      style={{ opacity: twoFrameBlend }}
+                    />
+                  </>
                 );
               })()
             ) : (
