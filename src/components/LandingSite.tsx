@@ -29,6 +29,7 @@ import type {
   FigureAppearance,
   Language,
   ThemeMode,
+  VisualStyle,
 } from '../types/calisthenics';
 import { ExerciseAnimator } from './ExerciseAnimator';
 
@@ -43,6 +44,7 @@ interface LandingSiteProps {
   onOpenFigureModal: () => void;
   onOpenOptions: () => void;
   onBodyTypeChange: (next: BodyType) => void;
+  onVisualStyleChange?: (next: VisualStyle) => void;
   onToggleTheme: () => void;
   onToggleLang: () => void;
 }
@@ -81,6 +83,7 @@ export function LandingSite({
   onOpenFigureModal,
   onOpenOptions,
   onBodyTypeChange,
+  onVisualStyleChange,
   onToggleTheme,
   onToggleLang,
 }: LandingSiteProps) {
@@ -315,6 +318,7 @@ export function LandingSite({
                 lang={lang}
                 showControls
                 onBodyTypeChange={onBodyTypeChange}
+                onVisualStyleChange={onVisualStyleChange}
                 onOpenColorPicker={onOpenFigureModal}
               />
             </div>

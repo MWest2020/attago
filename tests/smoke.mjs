@@ -16,6 +16,7 @@ const TYPES = {
   '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg',
   '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff',
   '.txt': 'text/plain', '.json': 'application/json', '.webp': 'image/webp',
+  '.mp4': 'video/mp4', '.webm': 'video/webm',
 };
 
 const server = createServer(async (req, res) => {
@@ -23,7 +24,28 @@ const server = createServer(async (req, res) => {
   const file = join(DIST, path.endsWith('/') ? `${path}index.html` : path);
   try {
     const body = await readFile(file);
-    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
+    const contentType = TYPES[extname(file)] ?? 'application/octet-stream';
+    const range = req.headers.range;
+    if (range) {
+      const m = /bytes=(\d+)-(\d*)/.exec(range);
+      if (m) {
+        const start = Number(m[1]);
+        const end = m[2] ? Math.min(Number(m[2]), body.length - 1) : body.length - 1;
+        res.writeHead(206, {
+          'content-type': contentType,
+          'accept-ranges': 'bytes',
+          'content-range': `bytes ${start}-${end}/${body.length}`,
+          'content-length': String(end - start + 1),
+        });
+        res.end(body.subarray(start, end + 1));
+        return;
+      }
+    }
+    res.writeHead(200, {
+      'content-type': contentType,
+      'accept-ranges': 'bytes',
+      'content-length': String(body.length),
+    });
     res.end(body);
   } catch {
     res.writeHead(404).end('not found');

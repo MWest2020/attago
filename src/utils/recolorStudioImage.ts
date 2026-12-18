@@ -417,3 +417,100 @@ export function useRecoloredStudioImage(
   if (cachedNow) return cachedNow;
   return resolved.key === cacheKey ? resolved.url : src;
 }
+
+/**
+ * Batch-recolors and preloads an ordered list of locked-camera studio keyframes
+ * in parallel so multi-frame crossfades stay synchronized and flicker-free.
+ */
+export function useRecoloredStudioFrames(
+  frames: string[],
+  skinTone: SkinToneId,
+  outfitColor: OutfitColorId,
+  outfitMaxRatio = 0.72,
+  baseSkin: SkinToneId = 'warm_light'
+): { urls: string[]; ready: boolean } {
+  const isBaseline = outfitColor === 'olive' && skinTone === baseSkin;
+  const framesKey = frames.join('|');
+  const batchKey = `${framesKey}::${skinTone}|${outfitColor}|${outfitMaxRatio}|${baseSkin}`;
+
+  const getCachedBatch = (): string[] | null => {
+    if (isBaseline) return frames;
+    const out: string[] = [];
+    for (const src of frames) {
+      const key = `${src}|${skinTone}|${outfitColor}|${outfitMaxRatio}|0|${baseSkin}`;
+      const hit = resultCache.get(key);
+      if (!hit) return null;
+      out.push(hit);
+    }
+    return out;
+  };
+
+  const [state, setState] = useState<{
+    key: string;
+    urls: string[];
+    ready: boolean;
+  }>(() => {
+    const cached = getCachedBatch();
+    return {
+      key: batchKey,
+      urls: cached ?? frames,
+      ready: cached !== null,
+    };
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+
+    if (isBaseline) {
+      // Preload raw frames so crossfades never stall on first decode
+      Promise.all(frames.map((src) => loadImage(src).catch(() => null))).then(
+        () => {
+          if (!cancelled) {
+            setState({ key: batchKey, urls: frames, ready: true });
+          }
+        }
+      );
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const cachedNow = getCachedBatch();
+    if (cachedNow) {
+      setState({ key: batchKey, urls: cachedNow, ready: true });
+      return;
+    }
+
+    Promise.all(
+      frames.map((src) =>
+        processStudioImage(
+          src,
+          skinTone,
+          outfitColor,
+          outfitMaxRatio,
+          false,
+          baseSkin
+        ).catch(() => src)
+      )
+    ).then((nextUrls) => {
+      if (!cancelled) {
+        setState({ key: batchKey, urls: nextUrls, ready: true });
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [batchKey]);
+
+  const cachedSync = getCachedBatch();
+  if (cachedSync) {
+    return { urls: cachedSync, ready: true };
+  }
+  if (state.key === batchKey) {
+    return { urls: state.urls, ready: state.ready };
+  }
+  return { urls: frames, ready: false };
+}
+
