@@ -31,6 +31,10 @@ export default defineConfig(() => {
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, { recursive: true, force: true });
           }
+          const rawUploads = path.resolve(distDir, 'assets/aistudio');
+          if (fs.existsSync(rawUploads)) {
+            fs.rmSync(rawUploads, { recursive: true, force: true });
+          }
         },
       },
     ],
@@ -42,8 +46,20 @@ export default defineConfig(() => {
     server: {
       port: 3000,
       host: '0.0.0.0',
+      allowedHosts: true,
       hmr: process.env.DISABLE_HMR !== 'true',
-      watch: process.env.DISABLE_HMR === 'true' ? null : {},
+      watch:
+        process.env.DISABLE_HMR === 'true'
+          ? null
+          : {
+              ignored: [
+                '**/android/**',
+                '**/app/**',
+                '**/docs/**',
+                '**/gradle/**',
+                '**/.aistudio/**',
+              ],
+            },
     },
   };
 });

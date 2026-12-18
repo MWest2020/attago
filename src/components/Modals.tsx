@@ -1,12 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   AlertTriangle,
-  Camera,
   Check,
   CheckCircle2,
   Copy,
   Globe,
-  Layers,
   Mail,
   Moon,
   ShieldCheck,
@@ -38,7 +36,6 @@ import type {
   PhenotypeId,
   SkinToneId,
   ThemeMode,
-  VisualStyle,
 } from '../types/calisthenics';
 import { useRecoloredStudioImage } from '../utils/recolorStudioImage';
 import { ExerciseAnimator } from './ExerciseAnimator';
@@ -192,6 +189,60 @@ export function FigureModal({
           />
         </div>
 
+        {/* Visual Style: 3D Athlete (60fps), Offline Video Clip, Studio Photo, or Anatomical Figure */}
+        <div className="space-y-1.5">
+          <div className="text-xs font-semibold uppercase tracking-wider text-[#4A5D3F] dark:text-[#8AA678]">
+            {lang === 'nl' ? 'Weergave Stijl' : 'Display Mode'}
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            {(
+              [
+                {
+                  id: 'three3d' as const,
+                  label: lang === 'nl' ? '3D Atleet' : '3D Athlete',
+                },
+                {
+                  id: 'clip' as const,
+                  label: lang === 'nl' ? 'Video Clip' : 'Video Clip',
+                },
+                {
+                  id: 'studio' as const,
+                  label: lang === 'nl' ? 'Studio Foto' : 'Studio Photo',
+                },
+                {
+                  id: 'schema' as const,
+                  label: lang === 'nl' ? 'Figuur' : 'Figure',
+                },
+              ]
+            ).map((opt) => {
+              const currentStyle =
+                appearance.visualStyle === 'three3d' ||
+                appearance.visualStyle === 'clip' ||
+                appearance.visualStyle === 'studio' ||
+                appearance.visualStyle === 'schema'
+                  ? appearance.visualStyle
+                  : 'three3d';
+              const active = currentStyle === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() =>
+                    onChange({ ...appearance, visualStyle: opt.id })
+                  }
+                  className={`h-10 rounded-lg border text-sm font-semibold transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[#EA580C] border-[#EA580C] text-white'
+                      : 'bg-white dark:bg-[#191D16] border-black/10 dark:border-white/10 text-[#3B4237] dark:text-[#C4CAC0] hover:border-[#EA580C]/60'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Body Type */}
         <div className="space-y-1.5">
           <div className="text-xs font-semibold uppercase tracking-wider text-[#4A5D3F] dark:text-[#8AA678]">
@@ -307,14 +358,11 @@ export function FigureModal({
           </div>
         </div>
 
-        {/* Hair Color (Applies to 2D Schema view) */}
+        {/* Hair Color */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-xs">
             <span className="font-semibold uppercase tracking-wider text-[#4A5D3F] dark:text-[#8AA678]">
-              {m.hairColor}{' '}
-              <span className="font-normal normal-case tracking-normal text-[#7A8275] dark:text-[#848C7F]">
-                (Schema)
-              </span>
+              {m.hairColor}
             </span>
             <span className="text-[#5A6256] dark:text-[#A4ABA0]">
               {HAIR_COLORS[appearance.hairColor].label[lang]}
@@ -690,11 +738,9 @@ export function AccessModal({
 interface OptionsModalProps {
   theme: ThemeMode;
   lang: Language;
-  visualStyle: VisualStyle;
   notifications: NotificationPrefs;
   onChangeTheme: (next: ThemeMode) => void;
   onChangeLang: (next: Language) => void;
-  onChangeVisualStyle: (next: VisualStyle) => void;
   onChangeNotifications: (next: NotificationPrefs) => void;
   onOpenFigureModal: () => void;
   onClose: () => void;
@@ -705,11 +751,9 @@ const REMINDER_TIMES = ['07:30', '12:30', '18:30'] as const;
 export function OptionsModal({
   theme,
   lang,
-  visualStyle,
   notifications,
   onChangeTheme,
   onChangeLang,
-  onChangeVisualStyle,
   onChangeNotifications,
   onOpenFigureModal,
   onClose,
@@ -825,39 +869,6 @@ export function OptionsModal({
             >
               <Globe className="w-4 h-4" />
               <span>English (EN)</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Exercise Visual Style (Studio default / 2D Schema) */}
-        <div className="space-y-1.5">
-          <div className="text-xs font-semibold uppercase tracking-wider text-[#4A5D3F] dark:text-[#8AA678]">
-            {lang === 'nl' ? 'Oefening weergave' : 'Exercise View'}
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => onChangeVisualStyle('studio')}
-              className={`h-10 rounded-lg border text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors ${
-                visualStyle === 'studio'
-                  ? 'bg-[#4A5D3F] border-[#4A5D3F] text-white'
-                  : 'bg-white dark:bg-[#191D16] border-black/10 dark:border-white/10'
-              }`}
-            >
-              <Camera className="w-4 h-4" />
-              <span>Studio</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onChangeVisualStyle('schema')}
-              className={`h-10 rounded-lg border text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors ${
-                visualStyle === 'schema'
-                  ? 'bg-[#4A5D3F] border-[#4A5D3F] text-white'
-                  : 'bg-white dark:bg-[#191D16] border-black/10 dark:border-white/10'
-              }`}
-            >
-              <Layers className="w-4 h-4" />
-              <span>Schema</span>
             </button>
           </div>
         </div>

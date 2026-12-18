@@ -16,6 +16,7 @@ import type {
   ExerciseItem,
   FigureAppearance,
   Language,
+  VisualStyle,
 } from '../types/calisthenics';
 import { ExerciseAnimator } from './ExerciseAnimator';
 
@@ -35,6 +36,7 @@ interface FullscreenDemoModalProps {
   lang: Language;
   onSelectIndex: (index: number) => void;
   onBodyTypeChange: (next: BodyType) => void;
+  onVisualStyleChange?: (next: VisualStyle) => void;
   onOpenColorPicker: () => void;
   onClose: () => void;
 }
@@ -46,6 +48,7 @@ export function FullscreenDemoModal({
   lang,
   onSelectIndex,
   onBodyTypeChange,
+  onVisualStyleChange,
   onOpenColorPicker,
   onClose,
 }: FullscreenDemoModalProps) {
@@ -120,6 +123,7 @@ export function FullscreenDemoModal({
           fillContainer
           showControls
           onBodyTypeChange={onBodyTypeChange}
+          onVisualStyleChange={onVisualStyleChange}
           onOpenColorPicker={onOpenColorPicker}
         />
       </div>
@@ -174,6 +178,7 @@ interface FullscreenWorkoutModalProps {
   appearance: FigureAppearance;
   lang: Language;
   onBodyTypeChange: (next: BodyType) => void;
+  onVisualStyleChange?: (next: VisualStyle) => void;
   onOpenColorPicker: () => void;
   onExerciseDone: (id: string) => void;
   onClose: () => void;
@@ -190,6 +195,7 @@ export function FullscreenWorkoutModal({
   appearance,
   lang,
   onBodyTypeChange,
+  onVisualStyleChange,
   onOpenColorPicker,
   onExerciseDone,
   onClose,
@@ -352,6 +358,7 @@ export function FullscreenWorkoutModal({
           showControls={false}
           paused={paused || phase === 'rest'}
           onBodyTypeChange={onBodyTypeChange}
+          onVisualStyleChange={onVisualStyleChange}
         />
       </div>
 

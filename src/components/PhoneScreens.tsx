@@ -52,6 +52,7 @@ interface DailyPlanScreenProps {
   profile: UserProfile;
   lang: Language;
   figureNotifVisit: number | null;
+  paused?: boolean;
   onSelectExerciseFullscreen: (animationId: ExerciseAnimationId) => void;
   onOpenExercisesDrawer: () => void;
   onStartWorkoutFullscreen: () => void;
@@ -64,6 +65,7 @@ export function DailyPlanScreen({
   profile,
   lang,
   figureNotifVisit,
+  paused = false,
   onSelectExerciseFullscreen,
   onOpenExercisesDrawer,
   onStartWorkoutFullscreen,
@@ -140,6 +142,7 @@ export function DailyPlanScreen({
             appearance={profile.appearance}
             lang={lang}
             fillContainer
+            paused={paused}
           />
         </div>
       )}

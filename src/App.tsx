@@ -98,6 +98,13 @@ function getInitialProfile(): UserProfile {
       appearance: {
         ...DEFAULT_PROFILE.appearance,
         ...(parsed.appearance ?? {}),
+        visualStyle:
+          parsed.appearance?.visualStyle === 'three3d' ||
+          parsed.appearance?.visualStyle === 'clip' ||
+          parsed.appearance?.visualStyle === 'studio' ||
+          parsed.appearance?.visualStyle === 'schema'
+            ? parsed.appearance.visualStyle
+            : 'clip',
       },
       targets:
         Array.isArray(parsed.targets) && parsed.targets.length > 0
@@ -467,6 +474,7 @@ export default function App() {
             profile={profile}
             lang={lang}
             figureNotifVisit={figureNotifVisit}
+            paused={Boolean(demoState || workoutActive || figureModalOpen)}
             onSelectExerciseFullscreen={handleSelectPlanExercise}
             onOpenExercisesDrawer={() => setExercisesDrawerOpen(true)}
             onStartWorkoutFullscreen={() => setWorkoutActive(true)}
@@ -524,6 +532,7 @@ export default function App() {
           onOpenFigureModal={() => setFigureModalOpen(true)}
           onOpenOptions={() => setActiveModal('options')}
           onBodyTypeChange={handleBodyTypeChange}
+          onVisualStyleChange={handleVisualStyleChange}
           onToggleTheme={() =>
             setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))
           }
@@ -950,6 +959,7 @@ export default function App() {
             setDemoState((prev) => (prev ? { ...prev, index: idx } : null))
           }
           onBodyTypeChange={handleBodyTypeChange}
+          onVisualStyleChange={handleVisualStyleChange}
           onOpenColorPicker={() => setFigureModalOpen(true)}
           onClose={() => setDemoState(null)}
         />
@@ -962,6 +972,7 @@ export default function App() {
           appearance={profile.appearance}
           lang={lang}
           onBodyTypeChange={handleBodyTypeChange}
+          onVisualStyleChange={handleVisualStyleChange}
           onOpenColorPicker={() => setFigureModalOpen(true)}
           onExerciseDone={() => {}}
           onClose={() => setWorkoutActive(false)}
@@ -1005,11 +1016,9 @@ export default function App() {
         <OptionsModal
           theme={theme}
           lang={lang}
-          visualStyle={profile.appearance.visualStyle ?? 'studio'}
           notifications={notifications}
           onChangeTheme={setTheme}
           onChangeLang={setLang}
-          onChangeVisualStyle={handleVisualStyleChange}
           onChangeNotifications={setNotifications}
           onOpenFigureModal={() => setFigureModalOpen(true)}
           onClose={() => setActiveModal(null)}
