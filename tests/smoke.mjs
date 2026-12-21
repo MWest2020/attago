@@ -208,6 +208,20 @@ async function run(name, contextOptions, { phone = false } = {}) {
     await page.keyboard.press('Escape');
     await overlay.waitFor({ state: 'detached', timeout: 5000 });
   });
+  await step('My Life on a low screen (a phone on its side): tiles keep their size', async () => {
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: 740, height: 360 });
+    await page.getByRole('button', { name: 'My Life', exact: true }).first().click();
+    const tile = page.getByRole('button', { name: /^Focus/ });
+    await tile.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${OUT}/${name}-4-low.png` });
+    const squeezed = await tile.evaluate((el) => el.scrollHeight - el.clientHeight);
+    if (squeezed > 1) throw new Error(`the text sticks ${squeezed} px out of the tile`);
+    await page.setViewportSize(size);
+    const workout = page.getByRole('button', { name: 'Workout', exact: true });
+    if (await workout.isVisible()) await workout.click();
+    await page.waitForTimeout(300);
+  });
   await step('My exercises: change, add and reset the own list', async () => {
     const life = page.getByRole('button', { name: 'My Life', exact: true });
     if (await life.isVisible()) await life.click();

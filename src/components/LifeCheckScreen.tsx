@@ -269,7 +269,7 @@ export function LifeCheckScreen({ profile, plan, lang, onChange }: LifeCheckScre
   }
 
   return (
-    <div className="flex flex-col h-full min-h-0 px-3.5 pb-2.5 pt-2 gap-2.5">
+    <div className="flex flex-col h-full min-h-0 overflow-y-auto px-3.5 pb-2.5 pt-2 gap-2.5">
       <h2 className="font-display text-[19px] leading-none font-bold tracking-wide border-b border-black/10 dark:border-white/[0.08] pb-2 shrink-0">
         {t.title}
       </h2>
@@ -297,7 +297,7 @@ export function LifeCheckScreen({ profile, plan, lang, onChange }: LifeCheckScre
         <ArrowRight className="w-4 h-4 text-[#EA580C] shrink-0" />
       </button>
 
-      <div className="flex-1 min-h-0 grid grid-cols-2 grid-rows-2 gap-2.5">
+      <div className="flex-[1_0_auto] grid grid-cols-2 auto-rows-fr gap-2.5">
         {tiles.map(({ id, icon: Icon, sub }) => (
           <button
             key={id}
