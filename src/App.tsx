@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type TouchEvent } from 'react';
-import { Check, Globe, LayoutGrid, Maximize2, Menu, Play, Smartphone, X } from 'lucide-react';
+import { Check, Globe, LayoutGrid, Maximize2, Menu, Play, Search, Smartphone, X } from 'lucide-react';
 import {
   FullscreenDemoModal,
   FullscreenWorkoutModal,
@@ -33,6 +33,7 @@ import {
   generateWorkoutPlan,
   getAvatarPortrait,
 } from './data/translations';
+import { searchExercises } from './utils/exerciseSearch';
 import { useRecoloredStudioImage } from './utils/recolorStudioImage';
 import type {
   AccessStatus,
@@ -215,6 +216,12 @@ export default function App() {
   const [activeModal, setActiveModal] = useState<MenuModalKind>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [exercisesDrawerOpen, setExercisesDrawerOpen] = useState(false);
+  const [exerciseQuery, setExerciseQuery] = useState('');
+  const isSearchingExercises = exerciseQuery.trim() !== '';
+  const exerciseResults = useMemo(
+    () => searchExercises(exerciseQuery),
+    [exerciseQuery]
+  );
 
   // Mobile horizontal touch-swipe between Workout (0) and My Life (1)
   const mobileScreen: 0 | 1 = activeScreen === 1 ? 1 : 0;
@@ -476,7 +483,10 @@ export default function App() {
             figureNotifVisit={figureNotifVisit}
             paused={Boolean(demoState || workoutActive || figureModalOpen)}
             onSelectExerciseFullscreen={handleSelectPlanExercise}
-            onOpenExercisesDrawer={() => setExercisesDrawerOpen(true)}
+            onOpenExercisesDrawer={() => {
+              setExerciseQuery('');
+              setExercisesDrawerOpen(true);
+            }}
             onStartWorkoutFullscreen={() => setWorkoutActive(true)}
             onOpenFigureModal={() => setFigureModalOpen(true)}
             onDismissFigureNotif={() => setFigureNotifDismissed(true)}
@@ -892,8 +902,62 @@ export default function App() {
                   </button>
                 </div>
 
+                <div className="px-3.5 pt-3 shrink-0">
+                  <div className="relative">
+                    <Search
+                      aria-hidden="true"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#5C6458] dark:text-[#9EA699] pointer-events-none"
+                    />
+                    <input
+                      type="text"
+                      inputMode="search"
+                      enterKeyHint="search"
+                      autoComplete="off"
+                      value={exerciseQuery}
+                      onChange={(e) => setExerciseQuery(e.target.value)}
+                      placeholder={t.screen1.searchPlaceholder}
+                      aria-label={t.screen1.searchPlaceholder}
+                      className="w-full h-11 pl-9 pr-11 rounded-xl bg-white dark:bg-[#161914] border border-black/10 dark:border-white/[0.08] text-base outline-none focus:border-[#EA580C]"
+                    />
+                    {exerciseQuery !== '' && (
+                      <button
+                        type="button"
+                        onClick={() => setExerciseQuery('')}
+                        aria-label={t.screen1.searchClear}
+                        className="absolute right-0 top-0 h-11 w-11 flex items-center justify-center cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
                 <div className="flex-1 min-h-0 overflow-y-auto px-3.5 py-3 space-y-2">
-                  {activeDay.exercises.map((ex) => (
+                  {isSearchingExercises && (
+                    <p role="status" className="text-xs text-[#5C6458] dark:text-[#9EA699]">
+                      {t.screen1.searchCount(exerciseResults.length)}
+                    </p>
+                  )}
+                  {isSearchingExercises &&
+                    exerciseResults.map(({ index, item }) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setExercisesDrawerOpen(false);
+                          setDemoState({ source: 'library', index });
+                        }}
+                        className="w-full text-left rounded-xl border bg-white dark:bg-[#161914] border-black/10 dark:border-white/[0.08] hover:border-[#EA580C]/60 transition-colors px-3 py-2.5 cursor-pointer"
+                      >
+                        <span className="block text-xs font-semibold leading-snug">
+                          {item.title[lang]}
+                        </span>
+                        <span className="block text-[11px] text-[#5C6458] dark:text-[#9EA699] mt-0.5">
+                          {item.muscles[lang].join(' · ')}
+                        </span>
+                      </button>
+                    ))}
+                  {!isSearchingExercises && activeDay.exercises.map((ex) => (
                     <div
                       key={ex.id}
                       className="rounded-xl border bg-white dark:bg-[#161914] border-black/10 dark:border-white/[0.08] hover:border-[#EA580C]/60 transition-colors flex items-center gap-2.5 px-3 py-2.5"

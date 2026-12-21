@@ -247,6 +247,14 @@ export const UI_COPY = {
     screen1: {
       title: 'ATTAGO',
       exercisesBtn: 'Oefeningen',
+      searchPlaceholder: 'Zoek oefening of spier',
+      searchClear: 'Wis zoekopdracht',
+      searchCount: (n: number) =>
+        n === 0
+          ? 'Niet gevonden. Probeer een andere naam of een spiergroep.'
+          : n === 1
+            ? '1 oefening gevonden'
+            : `${n} oefeningen gevonden`,
       tapHint: 'Tik op een oefening voor volledig scherm',
       startBtn: 'GO',
       restartBtn: 'GO',
@@ -406,6 +414,14 @@ export const UI_COPY = {
     screen1: {
       title: 'ATTAGO',
       exercisesBtn: 'Exercises',
+      searchPlaceholder: 'Search exercise or muscle',
+      searchClear: 'Clear search',
+      searchCount: (n: number) =>
+        n === 0
+          ? 'Not found. Try another name or a muscle group.'
+          : n === 1
+            ? '1 exercise found'
+            : `${n} exercises found`,
       tapHint: 'Tap any exercise for full-screen demo',
       startBtn: 'GO',
       restartBtn: 'GO',

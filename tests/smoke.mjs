@@ -168,6 +168,21 @@ async function run(name, contextOptions, { phone = false } = {}) {
     await page.keyboard.press('Escape');
     await overlay.waitFor({ state: 'detached', timeout: 5000 });
   });
+  await step('an exercise can be searched and opened', async () => {
+    await page.getByRole('button', { name: /exercises/i }).first().click();
+    const drawer = page.getByRole('dialog', { name: /exercises/i }).first();
+    const field = drawer.getByRole('textbox', { name: 'Search exercise or muscle' });
+    await field.fill('bench press');
+    await drawer.getByText('Not found.').waitFor({ timeout: 5000 });
+    await field.fill('goblet');
+    await drawer.getByText('exercises found').waitFor({ timeout: 5000 });
+    await page.screenshot({ path: `${OUT}/${name}-4-search.png` });
+    await drawer.getByRole('button', { name: /^Kettlebell Goblet Squat/ }).click();
+    const overlay = page.getByRole('dialog', { name: 'Kettlebell Goblet Squat', exact: true });
+    await overlay.waitFor({ state: 'visible', timeout: 5000 });
+    await page.keyboard.press('Escape');
+    await overlay.waitFor({ state: 'detached', timeout: 5000 });
+  });
   await step('the workout starts', async () => {
     await page.getByRole('button', { name: /^go$/i }).first().click();
     await page.getByRole('dialog').first().waitFor({ state: 'visible', timeout: 5000 });
