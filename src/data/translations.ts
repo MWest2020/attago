@@ -247,6 +247,14 @@ export const UI_COPY = {
     screen1: {
       title: 'ATTAGO',
       exercisesBtn: 'Oefeningen',
+      searchPlaceholder: 'Zoek oefening of spier',
+      searchClear: 'Wis zoekopdracht',
+      searchCount: (n: number) =>
+        n === 0
+          ? 'Niet gevonden. Probeer een andere naam of een spiergroep.'
+          : n === 1
+            ? '1 oefening gevonden'
+            : `${n} oefeningen gevonden`,
       tapHint: 'Tik op een oefening voor volledig scherm',
       startBtn: 'GO',
       restartBtn: 'GO',
@@ -256,35 +264,58 @@ export const UI_COPY = {
     },
     screen2: {
       title: 'KLOPT MIJN LEVEN NOG?',
+      sections: {
+        mine: 'Mijn oefeningen',
+        training: 'Training',
+        life: 'Werk & zitten',
+        equipment: 'Materiaal',
+        focus: 'Focus',
+      },
+      back: 'Terug',
+      sitsShort: 'zit veel',
+      customActive:
+        'Je traint nu met je eigen lijst. Deze keuze geldt pas weer als je teruggaat naar het automatische plan.',
+      mine: {
+        summary: (n: number, custom: boolean, minutes: number) =>
+          `${custom ? 'Eigen lijst' : 'Automatisch'} · ${n} ${n === 1 ? 'oefening' : 'oefeningen'} · ± ${minutes} min`,
+        autoHint: 'Dit is je automatische plan. Pas iets aan en het wordt je eigen lijst.',
+        customHint: 'Dit is je eigen lijst voor de training.',
+        sets: 'Sets',
+        amount: { reps: 'Herhalingen', seconds: 'Seconden', minutes: 'Minuten' },
+        less: 'minder',
+        more: 'meer',
+        add: 'Oefening toevoegen',
+        replace: 'Vervangen',
+        replaceTitle: (name: string) => `Vervang ${name} door:`,
+        up: 'Omhoog',
+        down: 'Omlaag',
+        remove: 'Verwijderen',
+        noOptions: 'Niets gevonden dat nog niet in je lijst staat.',
+        cancel: 'Annuleren',
+        reset: 'Terug naar automatisch plan',
+      },
       intensity: 'Intensiteit',
-      duration: (min: number) => `Duur (${min} min)`,
-      difficulty: (label: string) => `Niveau (${label})`,
+      duration: 'Duur',
+      difficulty: 'Niveau',
       difficultyOptions: {
         rookie: 'Rookie',
         operator: 'Gevorderd',
         veteran: 'Veteraan',
       } as Record<Difficulty, string>,
-      lifestyleTitle: 'Beroep & Uitrusting',
       occupations: {
         office: 'Kantoor',
         standing: 'Staand',
         driver: 'Onderweg',
       } as Record<Occupation, string>,
       sitsQuestion: 'Zit je veel?',
-      yes: 'JA',
-      no: 'NEE',
-      equipmentLabel: 'Plan',
       equipmentBodyweight: 'Lichaamsgewicht',
       equipmentKettlebell: '+ Kettlebell',
-      targetsTitle: 'Waar wil je aan werken?',
       targets: {
         posture_back: 'Houding & Rug',
         mobility: 'Mobiliteit',
         core_strength: 'Kracht & Core',
         conditioning: 'Conditie',
       } as Record<FocusTarget, string>,
-      updateBtn: 'PLAN BIJWERKEN',
-      updatedFlash: 'Dagelijks plan bijgewerkt',
       disclaimer: 'Geen medisch advies. Gebruik op eigen risico.',
     },
     screen3: {
@@ -406,6 +437,14 @@ export const UI_COPY = {
     screen1: {
       title: 'ATTAGO',
       exercisesBtn: 'Exercises',
+      searchPlaceholder: 'Search exercise or muscle',
+      searchClear: 'Clear search',
+      searchCount: (n: number) =>
+        n === 0
+          ? 'Not found. Try another name or a muscle group.'
+          : n === 1
+            ? '1 exercise found'
+            : `${n} exercises found`,
       tapHint: 'Tap any exercise for full-screen demo',
       startBtn: 'GO',
       restartBtn: 'GO',
@@ -415,35 +454,58 @@ export const UI_COPY = {
     },
     screen2: {
       title: 'STILL FIT YOUR LIFE?',
+      sections: {
+        mine: 'My exercises',
+        training: 'Training',
+        life: 'Work & sitting',
+        equipment: 'Equipment',
+        focus: 'Focus',
+      },
+      back: 'Back',
+      sitsShort: 'sits a lot',
+      customActive:
+        'You are training with your own list. This choice only counts again when you go back to the automatic plan.',
+      mine: {
+        summary: (n: number, custom: boolean, minutes: number) =>
+          `${custom ? 'Own list' : 'Automatic'} · ${n} ${n === 1 ? 'exercise' : 'exercises'} · ± ${minutes} min`,
+        autoHint: 'This is your automatic plan. Change something and it becomes your own list.',
+        customHint: 'This is your own list for the workout.',
+        sets: 'Sets',
+        amount: { reps: 'Repetitions', seconds: 'Seconds', minutes: 'Minutes' },
+        less: 'less',
+        more: 'more',
+        add: 'Add exercise',
+        replace: 'Replace',
+        replaceTitle: (name: string) => `Replace ${name} with:`,
+        up: 'Move up',
+        down: 'Move down',
+        remove: 'Remove',
+        noOptions: 'Nothing found that is not in your list yet.',
+        cancel: 'Cancel',
+        reset: 'Back to the automatic plan',
+      },
       intensity: 'Intensity',
-      duration: (min: number) => `Duration (${min} min)`,
-      difficulty: (label: string) => `Level (${label})`,
+      duration: 'Duration',
+      difficulty: 'Level',
       difficultyOptions: {
         rookie: 'Rookie',
         operator: 'Intermediate',
         veteran: 'Veteran',
       } as Record<Difficulty, string>,
-      lifestyleTitle: 'Work & Equipment',
       occupations: {
         office: 'Office',
         standing: 'Standing',
         driver: 'Driving',
       } as Record<Occupation, string>,
       sitsQuestion: 'Sit a lot?',
-      yes: 'YES',
-      no: 'NO',
-      equipmentLabel: 'Plan',
       equipmentBodyweight: 'Bodyweight',
       equipmentKettlebell: '+ Kettlebell',
-      targetsTitle: 'Focus targets',
       targets: {
         posture_back: 'Posture & Back',
         mobility: 'Mobility',
         core_strength: 'Strength & Core',
         conditioning: 'Conditioning',
       } as Record<FocusTarget, string>,
-      updateBtn: 'UPDATE PLAN',
-      updatedFlash: 'Daily plan updated',
       disclaimer: 'Not medical advice. Use at your own risk.',
     },
     screen3: {

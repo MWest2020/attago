@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type TouchEvent } from 'react';
-import { Check, Globe, LayoutGrid, Maximize2, Menu, Play, Smartphone, X } from 'lucide-react';
+import { Globe, LayoutGrid, Maximize2, Menu, Play, Search, Smartphone, X } from 'lucide-react';
 import {
   FullscreenDemoModal,
   FullscreenWorkoutModal,
@@ -14,16 +14,19 @@ import {
   ProsModal,
 } from './components/Modals';
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
+import { LifeCheckScreen } from './components/LifeCheckScreen';
 import { PhoneFrame } from './components/PhoneFrame';
 import {
   DailyPlanScreen,
-  LifeCheckScreen,
   MenuBlocksScreen,
 } from './components/PhoneScreens';
 import {
   EXERCISE_CATALOG,
   MUSCLE_GROUP_LABELS,
   buildMultiDaySchedule,
+  estimateSeconds,
+  getDailyPicks,
+  sanitizeCustomExercises,
 } from './config/workoutProgram';
 import {
   ASSETS,
@@ -33,6 +36,7 @@ import {
   generateWorkoutPlan,
   getAvatarPortrait,
 } from './data/translations';
+import { searchExercises } from './utils/exerciseSearch';
 import { useRecoloredStudioImage } from './utils/recolorStudioImage';
 import type {
   AccessStatus,
@@ -110,6 +114,7 @@ function getInitialProfile(): UserProfile {
         Array.isArray(parsed.targets) && parsed.targets.length > 0
           ? parsed.targets
           : DEFAULT_PROFILE.targets,
+      customExercises: sanitizeCustomExercises(parsed.customExercises),
     };
   } catch {
     return DEFAULT_PROFILE;
@@ -201,7 +206,6 @@ export default function App() {
   // View mode: 3 side-by-side phones on desktop, or 1 focused phone
   const [viewMode, setViewMode] = useState<'flatlay' | 'focus'>('flatlay');
   const [activeScreen, setActiveScreen] = useState<0 | 1 | 2>(0);
-  const [planUpdatedFlash, setPlanUpdatedFlash] = useState(false);
 
   // Full-screen exercise demo state (active day or all 30 catalog exercises)
   const [demoState, setDemoState] = useState<{
@@ -215,6 +219,12 @@ export default function App() {
   const [activeModal, setActiveModal] = useState<MenuModalKind>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [exercisesDrawerOpen, setExercisesDrawerOpen] = useState(false);
+  const [exerciseQuery, setExerciseQuery] = useState('');
+  const isSearchingExercises = exerciseQuery.trim() !== '';
+  const exerciseResults = useMemo(
+    () => searchExercises(exerciseQuery),
+    [exerciseQuery]
+  );
 
   // Mobile horizontal touch-swipe between Workout (0) and My Life (1)
   const mobileScreen: 0 | 1 = activeScreen === 1 ? 1 : 0;
@@ -445,17 +455,11 @@ export default function App() {
     }));
   };
 
-  const handleSelectPlanExercise = (animationId: ExerciseAnimationId) => {
+  const handleSelectPlanExercise = (exerciseId: string) => {
     const idx = activeDay.exercises.findIndex(
-      (ex) => ex.animationId === animationId
+      (ex) => ex.id === exerciseId
     );
     setDemoState({ source: 'plan', index: idx >= 0 ? idx : 0 });
-  };
-
-  const handleUpdatePlanFromLife = () => {
-    setPlanUpdatedFlash(true);
-    setActiveScreen(0);
-    window.setTimeout(() => setPlanUpdatedFlash(false), 1800);
   };
 
   const ctaLabel =
@@ -468,7 +472,7 @@ export default function App() {
   const renderScreen = (index: 0 | 1 | 2) => {
     if (index === 0) {
       return (
-        <PhoneFrame highlighted={planUpdatedFlash}>
+        <PhoneFrame>
           <DailyPlanScreen
             exercises={activeDay.exercises}
             profile={profile}
@@ -476,7 +480,10 @@ export default function App() {
             figureNotifVisit={figureNotifVisit}
             paused={Boolean(demoState || workoutActive || figureModalOpen)}
             onSelectExerciseFullscreen={handleSelectPlanExercise}
-            onOpenExercisesDrawer={() => setExercisesDrawerOpen(true)}
+            onOpenExercisesDrawer={() => {
+              setExerciseQuery('');
+              setExercisesDrawerOpen(true);
+            }}
             onStartWorkoutFullscreen={() => setWorkoutActive(true)}
             onOpenFigureModal={() => setFigureModalOpen(true)}
             onDismissFigureNotif={() => setFigureNotifDismissed(true)}
@@ -493,7 +500,6 @@ export default function App() {
             plan={plan}
             lang={lang}
             onChange={setProfile}
-            onUpdatePlan={handleUpdatePlanFromLife}
           />
         </PhoneFrame>
       );
@@ -668,15 +674,6 @@ export default function App() {
               className="hidden sm:block absolute inset-0 bg-[#ECEFE7]/68 dark:bg-[#090B08]/58 backdrop-blur-[1px] pointer-events-none transition-colors duration-300"
             />
 
-            {planUpdatedFlash && (
-              <div
-                role="status"
-                className="absolute top-3 left-1/2 -translate-x-1/2 z-30 h-9 px-4 rounded-lg bg-[#4A5D3F] text-white text-xs font-semibold flex items-center gap-2 shadow-xl whitespace-nowrap"
-              >
-                <Check className="w-4 h-4" />
-                <span>{t.screen2.updatedFlash}</span>
-              </div>
-            )}
 
             {/* Mobile (< sm): Smooth Horizontal Touch-Swipe between Daily Plan & My Life */}
             <div
@@ -874,7 +871,9 @@ export default function App() {
                       {t.screen1.exercisesBtn}
                     </span>
                     <span className="font-mono text-[11px] tabular-nums text-[#3E5034] dark:text-[#9AB887]">
-                      {profile.duration}m
+                      {Math.round(
+                        estimateSeconds(getDailyPicks(profile), profile) / 60
+                      )}m
                     </span>
                     {profile.equipment === 'kettlebell' && (
                       <span className="font-mono text-[11px] font-bold text-[#EA580C]">
@@ -892,8 +891,62 @@ export default function App() {
                   </button>
                 </div>
 
+                <div className="px-3.5 pt-3 shrink-0">
+                  <div className="relative">
+                    <Search
+                      aria-hidden="true"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#5C6458] dark:text-[#9EA699] pointer-events-none"
+                    />
+                    <input
+                      type="text"
+                      inputMode="search"
+                      enterKeyHint="search"
+                      autoComplete="off"
+                      value={exerciseQuery}
+                      onChange={(e) => setExerciseQuery(e.target.value)}
+                      placeholder={t.screen1.searchPlaceholder}
+                      aria-label={t.screen1.searchPlaceholder}
+                      className="w-full h-11 pl-9 pr-11 rounded-xl bg-white dark:bg-[#161914] border border-black/10 dark:border-white/[0.08] text-base outline-none focus:border-[#EA580C]"
+                    />
+                    {exerciseQuery !== '' && (
+                      <button
+                        type="button"
+                        onClick={() => setExerciseQuery('')}
+                        aria-label={t.screen1.searchClear}
+                        className="absolute right-0 top-0 h-11 w-11 flex items-center justify-center cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
                 <div className="flex-1 min-h-0 overflow-y-auto px-3.5 py-3 space-y-2">
-                  {activeDay.exercises.map((ex) => (
+                  {isSearchingExercises && (
+                    <p role="status" className="text-xs text-[#5C6458] dark:text-[#9EA699]">
+                      {t.screen1.searchCount(exerciseResults.length)}
+                    </p>
+                  )}
+                  {isSearchingExercises &&
+                    exerciseResults.map(({ index, item }) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setExercisesDrawerOpen(false);
+                          setDemoState({ source: 'library', index });
+                        }}
+                        className="w-full text-left rounded-xl border bg-white dark:bg-[#161914] border-black/10 dark:border-white/[0.08] hover:border-[#EA580C]/60 transition-colors px-3 py-2.5 cursor-pointer"
+                      >
+                        <span className="block text-xs font-semibold leading-snug">
+                          {item.title[lang]}
+                        </span>
+                        <span className="block text-[11px] text-[#5C6458] dark:text-[#9EA699] mt-0.5">
+                          {item.muscles[lang].join(' · ')}
+                        </span>
+                      </button>
+                    ))}
+                  {!isSearchingExercises && activeDay.exercises.map((ex) => (
                     <div
                       key={ex.id}
                       className="rounded-xl border bg-white dark:bg-[#161914] border-black/10 dark:border-white/[0.08] hover:border-[#EA580C]/60 transition-colors flex items-center gap-2.5 px-3 py-2.5"
@@ -902,7 +955,7 @@ export default function App() {
                         type="button"
                         onClick={() => {
                           setExercisesDrawerOpen(false);
-                          handleSelectPlanExercise(ex.animationId);
+                          handleSelectPlanExercise(ex.id);
                         }}
                         className="flex-1 min-w-0 text-left cursor-pointer"
                       >
@@ -918,7 +971,7 @@ export default function App() {
                         type="button"
                         onClick={() => {
                           setExercisesDrawerOpen(false);
-                          handleSelectPlanExercise(ex.animationId);
+                          handleSelectPlanExercise(ex.id);
                         }}
                         aria-label={t.screen1.tapHint}
                         className="w-7 h-7 rounded-lg bg-black/[0.04] dark:bg-white/[0.06] text-[#5C6458] dark:text-[#9EA699] hover:text-[#EA580C] flex items-center justify-center shrink-0 transition-colors cursor-pointer"

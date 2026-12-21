@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Film, Upload } from 'lucide-react';
 import type {
   ExerciseAnimationId,
@@ -10,6 +10,7 @@ import {
   computeStudioFrameState,
   resolveStudioSequence,
 } from '../utils/studioAnimationEngine';
+import { CLIP_ACTION_RANGE, computeClipFrame } from '../utils/clipFraming';
 import {
   getClipFallbackPoster,
   getExpectedClipFilename,
@@ -78,6 +79,19 @@ export function VideoClipStage({
   const [videoError, setVideoError] = useState(false);
   const [clipProgress, setClipProgress] = useState(0);
 
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
+  useLayoutEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const measure = () =>
+      setStageSize({ width: el.clientWidth, height: el.clientHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -87,6 +101,20 @@ export function VideoClipStage({
   }, [clipKey, customVersion]);
 
   const hasVideo = Boolean(customClip || (bundled && !videoError));
+
+  // Keep the whole person in view on a portrait stage. A clip the user loads can be
+  // framed in any way, so that one is always shown in full.
+  const clipFrame = useMemo(
+    () =>
+      computeClipFrame(
+        stageSize.width,
+        stageSize.height,
+        customClip ? [0, 1] : CLIP_ACTION_RANGE[animationId]
+      ),
+    [stageSize, customClip, animationId]
+  );
+  const hasBackdropAbove = clipFrame.top > 1;
+  const posterSrc = bundled?.poster ?? fallbackPoster;
 
   useEffect(() => {
     setVideoError(false);
@@ -135,6 +163,7 @@ export function VideoClipStage({
 
   return (
     <div
+      ref={stageRef}
       data-testid="video-clip-stage"
       data-visual-style="clip"
       data-has-video={hasVideo ? 'true' : 'false'}
@@ -152,6 +181,15 @@ export function VideoClipStage({
         }}
       />
 
+      {hasVideo && (
+        <img
+          src={posterSrc}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover scale-125 blur-2xl opacity-60"
+        />
+      )}
+
       {hasVideo ? (
         <video
           key={`${clipKey}-${customClip ? customClip.url : 'bundled'}`}
@@ -161,7 +199,7 @@ export function VideoClipStage({
           muted
           playsInline
           preload="auto"
-          poster={bundled?.poster ?? fallbackPoster}
+          poster={posterSrc}
           onTimeUpdate={(e) => {
             const v = e.currentTarget;
             if (v.duration > 0 && Number.isFinite(v.duration)) {
@@ -169,7 +207,13 @@ export function VideoClipStage({
             }
           }}
           onError={() => setVideoError(true)}
-          className="w-full h-full object-cover"
+          style={{
+            ...clipFrame,
+            maskImage: hasBackdropAbove
+              ? 'linear-gradient(to bottom, transparent, black 7%, black 93%, transparent)'
+              : undefined,
+          }}
+          className="absolute max-w-none object-contain"
         >
           {customClip ? (
             <source src={customClip.url} />

@@ -45,6 +45,16 @@ export interface UserProfile {
   sitsAlot: boolean;
   equipment: EquipmentMode;
   targets: FocusTarget[];
+  /** The user's own list for the daily workout; not set = the automatic plan */
+  customExercises?: CustomExercise[];
+}
+
+export interface CustomExercise {
+  /** id in EXERCISE_CATALOG */
+  exerciseId: string;
+  sets: number;
+  /** Repetitions, seconds or minutes, depending on the exercise */
+  amount: number;
 }
 
 export type ExerciseAnimationId =
