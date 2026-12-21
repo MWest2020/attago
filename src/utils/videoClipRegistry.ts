@@ -3,7 +3,6 @@ import type {
   ExerciseAnimationId,
   PhenotypeId,
 } from '../types/calisthenics';
-import { resolveStudioSequence } from './studioAnimationEngine';
 
 export interface BundledClipEntry {
   mp4: string;
@@ -111,13 +110,4 @@ export function resolveBundledClip(
     BUNDLED_VIDEO_CLIPS[`${animationId}:${bodyType}:${phenotype}`];
   if (exact) return exact;
   return BUNDLED_VIDEO_CLIPS[`${animationId}:${bodyType}`] ?? null;
-}
-
-export function getClipFallbackPoster(
-  animationId: ExerciseAnimationId,
-  bodyType: BodyType,
-  phenotype: PhenotypeId = 'europe'
-): string {
-  const studio = resolveStudioSequence(animationId, bodyType, phenotype);
-  return studio.frames[0];
 }

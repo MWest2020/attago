@@ -102,7 +102,7 @@ listing** (Dutch, the default language):
 Zin om fit te worden? Attago geeft je elke dag een korte training met je eigen lichaamsgewicht, afgestemd op hoe jij leeft.
 
 • Een plan voor vandaag: kies hoe intensief, hoe lang en op welk niveau. Zit je veel, sta je de hele dag of ben je vaak onderweg? Het plan houdt er rekening mee, met extra aandacht voor houding, rug en mobiliteit.
-• Elke oefening in beeld: studiofoto's van de start, het midden en de piek van de beweging, met de spieren die je gebruikt. Kies zelf hoe je sporter eruitziet.
+• Elke oefening in beeld: als bewegende figuur, videoclip of 3D-atleet, met de spieren die je gebruikt. Kies zelf hoe je sporter eruitziet.
 • Een begeleide workout: druk op GO en de timer neemt je door elke set, met korte aanwijzingen voor de juiste houding.
 • Lichaamsgewicht of kettlebell: train zonder spullen, of voeg een kettlebell toe.
 • Nederlands en Engels, licht en donker thema.
@@ -129,7 +129,7 @@ English: on the same page **Manage translations** → **Add your own translation
 Need to get in shape? Attago gives you a short bodyweight workout every day, fitted to the way you live.
 
 • A plan for today: choose how hard, how long and at what level. Do you sit a lot, stand all day or travel often? The plan takes it into account, with extra attention for posture, back and mobility.
-• Every exercise shown: studio photos of the start, middle and peak of each movement, with the muscles you use. Choose how your athlete looks.
+• Every exercise shown: as an animated figure, a video clip or a 3D athlete, with the muscles you use. Choose how your athlete looks.
 • A guided workout: tap GO and the timer takes you through every set, with short cues for good form.
 • Bodyweight or kettlebell: train with no gear, or add a kettlebell.
 • Dutch and English, light and dark theme.

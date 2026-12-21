@@ -222,7 +222,7 @@ export const DEFAULT_PROFILE: UserProfile = {
     skinTone: 'warm_light',
     hairColor: 'brown',
     outfitColor: 'olive',
-    visualStyle: 'clip',
+    visualStyle: 'schema',
   },
   intensity: 4,
   duration: 20,
