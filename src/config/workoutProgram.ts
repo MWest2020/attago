@@ -1,4 +1,5 @@
 import type {
+  CustomExercise,
   Difficulty,
   EquipmentMode,
   ExerciseAnimationId,
@@ -936,52 +937,119 @@ function pickExerciseForGroup(
   return candidates[preferredIndex % candidates.length];
 }
 
-export function buildMultiDaySchedule(
-  profile: UserProfile,
-  lang: Language
-): DayPlanSpec[] {
-  const isNl = lang === 'nl';
+/** Limits for the user's own list: amount per mode, and sets */
+export const CUSTOM_LIMITS = {
+  sets: { min: 1, max: 8, step: 1 },
+  reps: { min: 1, max: 50, step: 1 },
+  seconds: { min: 10, max: 180, step: 5 },
+  minutes: { min: 1, max: 20, step: 1 },
+  maxExercises: 10,
+} as const;
+
+export function getCatalogExercise(id: string): CatalogExercise | undefined {
+  return EXERCISE_CATALOG.find((ex) => ex.id === id);
+}
+
+/** Sets and amount that fit the user's level and intensity */
+export function defaultDose(
+  ex: CatalogExercise,
+  profile: UserProfile
+): CustomExercise {
   const setsOffset =
     profile.difficulty === 'rookie' ? 0 : profile.difficulty === 'operator' ? 1 : 2;
   const repScale =
     (profile.difficulty === 'rookie' ? 1 : profile.difficulty === 'operator' ? 1.25 : 1.5) *
     (0.85 + profile.intensity * 0.03);
+
+  if (ex.mode === 'minutes') {
+    return {
+      exerciseId: ex.id,
+      sets: 1,
+      amount: Math.max(3, ex.baseValue + (profile.sitsAlot ? 1 : 0) - 1),
+    };
+  }
+  return {
+    exerciseId: ex.id,
+    sets: Math.min(5, ex.baseSets + setsOffset),
+    amount:
+      ex.mode === 'seconds'
+        ? Math.max(25, Math.round((ex.baseValue + profile.intensity * 2) / 5) * 5)
+        : Math.max(6, Math.round(ex.baseValue * repScale)),
+  };
+}
+
+function autoPicks(tpl: DayTemplate, profile: UserProfile): CustomExercise[] {
+  const groups =
+    profile.equipment === 'kettlebell' ? tpl.kettlebellGroups : tpl.bodyweightGroups;
+  return groups.map((group) =>
+    defaultDose(
+      pickExerciseForGroup(group, profile.difficulty, tpl.variantIndex),
+      profile
+    )
+  );
+}
+
+/** The list behind today's workout: the user's own one, or else the automatic plan */
+export function getDailyPicks(profile: UserProfile): CustomExercise[] {
+  return profile.customExercises ?? autoPicks(WEEKLY_SPLIT_TEMPLATE[0], profile);
+}
+
+/** Clean a stored list: unknown or double exercises go, numbers are kept within limits */
+export function sanitizeCustomExercises(raw: unknown): CustomExercise[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const clamp = (value: unknown, { min, max }: { min: number; max: number }) => {
+    const n = Math.round(Number(value));
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : min;
+  };
+  const seen = new Set<string>();
+  const list: CustomExercise[] = [];
+  for (const entry of raw as Partial<CustomExercise>[]) {
+    const ex = getCatalogExercise(String(entry?.exerciseId));
+    if (!ex || seen.has(ex.id)) continue;
+    seen.add(ex.id);
+    list.push({
+      exerciseId: ex.id,
+      sets: ex.mode === 'minutes' ? 1 : clamp(entry.sets, CUSTOM_LIMITS.sets),
+      amount: clamp(entry.amount, CUSTOM_LIMITS[ex.mode]),
+    });
+  }
+  return list.length > 0 ? list.slice(0, CUSTOM_LIMITS.maxExercises) : undefined;
+}
+
+export function formatDose(
+  ex: CatalogExercise,
+  { sets, amount }: Pick<CustomExercise, 'sets' | 'amount'>
+): string {
+  if (ex.mode === 'minutes') return `${amount} min`;
+  return ex.mode === 'seconds' ? `${sets} sets x ${amount} sec` : `${sets} sets x ${amount}`;
+}
+
+export function buildMultiDaySchedule(
+  profile: UserProfile,
+  lang: Language
+): DayPlanSpec[] {
+  const isNl = lang === 'nl';
   const restSec = profile.intensity >= 8 ? 35 : profile.intensity >= 5 ? 45 : 55;
 
-  return WEEKLY_SPLIT_TEMPLATE.map((tpl) => {
-    const groups =
-      profile.equipment === 'kettlebell'
-        ? tpl.kettlebellGroups
-        : tpl.bodyweightGroups;
+  return WEEKLY_SPLIT_TEMPLATE.map((tpl, dayIndex) => {
+    const picks = dayIndex === 0 ? getDailyPicks(profile) : autoPicks(tpl, profile);
 
-    const exercises: ExerciseItem[] = groups.map((group, idx) => {
-      const ex = pickExerciseForGroup(group, profile.difficulty, tpl.variantIndex);
-      const sets = ex.mode === 'minutes' ? 1 : Math.min(5, ex.baseSets + setsOffset);
-
-      let prescription = '';
-      let durationSeconds = 40;
-      if (ex.mode === 'minutes') {
-        const mins = Math.max(3, ex.baseValue + (profile.sitsAlot ? 1 : 0) - 1);
-        prescription = `${mins} min`;
-        durationSeconds = mins * 60;
-      } else if (ex.mode === 'seconds') {
-        const sec = Math.max(25, Math.round((ex.baseValue + profile.intensity * 2) / 5) * 5);
-        prescription = `${sets} sets x ${sec} sec`;
-        durationSeconds = sec;
-      } else {
-        const reps = Math.max(6, Math.round(ex.baseValue * repScale));
-        prescription = `${sets} sets x ${reps}`;
-        durationSeconds = Math.max(35, reps * 3);
-      }
-
+    const exercises: ExerciseItem[] = picks.flatMap((pick, idx) => {
+      const ex = getCatalogExercise(pick.exerciseId);
+      if (!ex) return [];
       return {
         id: `d${tpl.dayNumber}-${ex.id}-${idx}`,
         order: idx + 1,
         title: ex.title[lang],
-        prescription,
-        durationSeconds,
+        prescription: formatDose(ex, pick),
+        durationSeconds:
+          ex.mode === 'minutes'
+            ? pick.amount * 60
+            : ex.mode === 'seconds'
+              ? pick.amount
+              : Math.max(35, pick.amount * 3),
         restSeconds: restSec,
-        sets,
+        sets: pick.sets,
         cue: ex.cue[lang],
         category: ex.category,
         animationId: ex.animationId,

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type TouchEvent } from 'react';
-import { Check, Globe, LayoutGrid, Maximize2, Menu, Play, Search, Smartphone, X } from 'lucide-react';
+import { Globe, LayoutGrid, Maximize2, Menu, Play, Search, Smartphone, X } from 'lucide-react';
 import {
   FullscreenDemoModal,
   FullscreenWorkoutModal,
@@ -14,16 +14,17 @@ import {
   ProsModal,
 } from './components/Modals';
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
+import { LifeCheckScreen } from './components/LifeCheckScreen';
 import { PhoneFrame } from './components/PhoneFrame';
 import {
   DailyPlanScreen,
-  LifeCheckScreen,
   MenuBlocksScreen,
 } from './components/PhoneScreens';
 import {
   EXERCISE_CATALOG,
   MUSCLE_GROUP_LABELS,
   buildMultiDaySchedule,
+  sanitizeCustomExercises,
 } from './config/workoutProgram';
 import {
   ASSETS,
@@ -111,6 +112,7 @@ function getInitialProfile(): UserProfile {
         Array.isArray(parsed.targets) && parsed.targets.length > 0
           ? parsed.targets
           : DEFAULT_PROFILE.targets,
+      customExercises: sanitizeCustomExercises(parsed.customExercises),
     };
   } catch {
     return DEFAULT_PROFILE;
@@ -202,7 +204,6 @@ export default function App() {
   // View mode: 3 side-by-side phones on desktop, or 1 focused phone
   const [viewMode, setViewMode] = useState<'flatlay' | 'focus'>('flatlay');
   const [activeScreen, setActiveScreen] = useState<0 | 1 | 2>(0);
-  const [planUpdatedFlash, setPlanUpdatedFlash] = useState(false);
 
   // Full-screen exercise demo state (active day or all 30 catalog exercises)
   const [demoState, setDemoState] = useState<{
@@ -452,17 +453,11 @@ export default function App() {
     }));
   };
 
-  const handleSelectPlanExercise = (animationId: ExerciseAnimationId) => {
+  const handleSelectPlanExercise = (exerciseId: string) => {
     const idx = activeDay.exercises.findIndex(
-      (ex) => ex.animationId === animationId
+      (ex) => ex.id === exerciseId
     );
     setDemoState({ source: 'plan', index: idx >= 0 ? idx : 0 });
-  };
-
-  const handleUpdatePlanFromLife = () => {
-    setPlanUpdatedFlash(true);
-    setActiveScreen(0);
-    window.setTimeout(() => setPlanUpdatedFlash(false), 1800);
   };
 
   const ctaLabel =
@@ -475,7 +470,7 @@ export default function App() {
   const renderScreen = (index: 0 | 1 | 2) => {
     if (index === 0) {
       return (
-        <PhoneFrame highlighted={planUpdatedFlash}>
+        <PhoneFrame>
           <DailyPlanScreen
             exercises={activeDay.exercises}
             profile={profile}
@@ -503,7 +498,6 @@ export default function App() {
             plan={plan}
             lang={lang}
             onChange={setProfile}
-            onUpdatePlan={handleUpdatePlanFromLife}
           />
         </PhoneFrame>
       );
@@ -678,15 +672,6 @@ export default function App() {
               className="hidden sm:block absolute inset-0 bg-[#ECEFE7]/68 dark:bg-[#090B08]/58 backdrop-blur-[1px] pointer-events-none transition-colors duration-300"
             />
 
-            {planUpdatedFlash && (
-              <div
-                role="status"
-                className="absolute top-3 left-1/2 -translate-x-1/2 z-30 h-9 px-4 rounded-lg bg-[#4A5D3F] text-white text-xs font-semibold flex items-center gap-2 shadow-xl whitespace-nowrap"
-              >
-                <Check className="w-4 h-4" />
-                <span>{t.screen2.updatedFlash}</span>
-              </div>
-            )}
 
             {/* Mobile (< sm): Smooth Horizontal Touch-Swipe between Daily Plan & My Life */}
             <div
@@ -966,7 +951,7 @@ export default function App() {
                         type="button"
                         onClick={() => {
                           setExercisesDrawerOpen(false);
-                          handleSelectPlanExercise(ex.animationId);
+                          handleSelectPlanExercise(ex.id);
                         }}
                         className="flex-1 min-w-0 text-left cursor-pointer"
                       >
@@ -982,7 +967,7 @@ export default function App() {
                         type="button"
                         onClick={() => {
                           setExercisesDrawerOpen(false);
-                          handleSelectPlanExercise(ex.animationId);
+                          handleSelectPlanExercise(ex.id);
                         }}
                         aria-label={t.screen1.tapHint}
                         className="w-7 h-7 rounded-lg bg-black/[0.04] dark:bg-white/[0.06] text-[#5C6458] dark:text-[#9EA699] hover:text-[#EA580C] flex items-center justify-center shrink-0 transition-colors cursor-pointer"

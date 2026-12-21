@@ -219,6 +219,8 @@ export function FullscreenWorkoutModal({
 
     if (phase === 'work') {
       if (setNum < current.sets) {
+        // the rest already belongs to the next set
+        setSetNum((s) => s + 1);
         setPhase('rest');
         setSecondsLeft(current.restSeconds);
       } else {
@@ -241,9 +243,6 @@ export function FullscreenWorkoutModal({
     }
 
     if (phase === 'rest') {
-      if (setNum < current.sets) {
-        setSetNum((s) => s + 1);
-      }
       setPhase('work');
       setSecondsLeft(current.durationSeconds);
     }

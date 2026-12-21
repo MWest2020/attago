@@ -70,7 +70,11 @@ async function run(name, contextOptions, { phone = false } = {}) {
       if (url.startsWith(origin) || url.startsWith('data:') || url.startsWith('blob:')) return;
       problems.push(`request outside the app: ${url}`);
     });
-    page.on('requestfailed', (r) => problems.push(`failed request: ${r.url()}`));
+    page.on('requestfailed', (r) => {
+      // the browser stops loading a clip when it leaves the screen; that is not an error
+      if (r.resourceType() === 'media' && r.failure()?.errorText === 'net::ERR_ABORTED') return;
+      problems.push(`failed request: ${r.url()}`);
+    });
     page.on('response', (r) => { if (r.status() >= 400) problems.push(`HTTP ${r.status()}: ${r.url()}`); });
     return page;
   };
@@ -182,6 +186,26 @@ async function run(name, contextOptions, { phone = false } = {}) {
     await overlay.waitFor({ state: 'visible', timeout: 5000 });
     await page.keyboard.press('Escape');
     await overlay.waitFor({ state: 'detached', timeout: 5000 });
+  });
+  await step('My exercises: change, add and reset the own list', async () => {
+    const life = page.getByRole('button', { name: 'My Life', exact: true });
+    if (await life.isVisible()) await life.click();
+    await page.getByRole('button', { name: /^My exercises/ }).click();
+    await page.getByRole('button', { name: /^2\. / }).click();
+    await page.getByRole('button', { name: 'Sets: more', exact: true }).click();
+    await page.getByRole('button', { name: 'Add exercise', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Search exercise or muscle' }).fill('hollow');
+    await page.getByRole('button', { name: /^Hollow Body Hold/ }).click();
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${OUT}/${name}-4-mine.png` });
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await page.getByRole('button', { name: /^My exercises\s*Own list · 5 exercises/ }).click();
+    await page.getByRole('button', { name: 'Back to the automatic plan', exact: true }).click();
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await page.getByRole('button', { name: /^My exercises\s*Automatic plan · 4 exercises/ }).waitFor({ timeout: 5000 });
+    const workout = page.getByRole('button', { name: 'Workout', exact: true });
+    if (await workout.isVisible()) await workout.click();
+    await page.waitForTimeout(300);
   });
   await step('the workout starts', async () => {
     await page.getByRole('button', { name: /^go$/i }).first().click();
