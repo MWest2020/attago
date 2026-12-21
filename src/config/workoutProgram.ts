@@ -4,6 +4,7 @@ import type {
   EquipmentMode,
   ExerciseAnimationId,
   ExerciseItem,
+  FocusTarget,
   Language,
   UserProfile,
 } from '../types/calisthenics';
@@ -31,8 +32,6 @@ export const PROGRAM_RULES = {
   totalCatalogExercises: 30,
   /** Number of training days generated in each weekly cycle */
   daysInCycle: 5,
-  /** Exercises per daily session (keeps Screen 1 zero-scroll & focused) */
-  exercisesPerDay: 4,
 } as const;
 
 export type MuscleGroupId =
@@ -805,7 +804,8 @@ interface DayTemplate {
 
 /**
  * 5-DAY WEEKLY SPLIT TEMPLATE
- * Each day pulls 4 complementary exercises across muscle groups,
+ * Each day combines 4 complementary muscle groups; the duration and focus the user chose
+ * decide how many exercises come out of them (autoPicks),
  * cycling through the 3 exercises per muscle group so users never stagnate.
  */
 export const WEEKLY_SPLIT_TEMPLATE: DayTemplate[] = [
@@ -978,15 +978,105 @@ export function defaultDose(
   };
 }
 
+/** Muscle groups that get priority per focus; kettlebell groups only count in kettlebell mode */
+const FOCUS_GROUPS: Record<FocusTarget, MuscleGroupId[]> = {
+  posture_back: ['upper_back_pull', 'shoulders_arms'],
+  mobility: ['hips_mobility'],
+  core_strength: ['core_stability', 'chest_push', 'kettlebell_squat_press'],
+  conditioning: ['conditioning', 'quads_legs', 'kettlebell_hinge'],
+};
+
+/** Time to walk over and get ready for the next exercise */
+const TRANSITION_SECONDS = 30;
+
+function restSeconds(profile: UserProfile): number {
+  return profile.intensity >= 8 ? 35 : profile.intensity >= 5 ? 45 : 55;
+}
+
+/** Working time of one set */
+function setSeconds(ex: CatalogExercise, amount: number): number {
+  if (ex.mode === 'minutes') return amount * 60;
+  return ex.mode === 'seconds' ? amount : Math.max(35, amount * 3);
+}
+
+/** Estimated time of a list, with rest between sets and the change between exercises */
+export function estimateSeconds(picks: CustomExercise[], profile: UserProfile): number {
+  const rest = restSeconds(profile);
+  return picks.reduce((total, { exerciseId, sets, amount }, index) => {
+    const ex = getCatalogExercise(exerciseId);
+    if (!ex) return total;
+    return (
+      total +
+      sets * setSeconds(ex, amount) +
+      (sets - 1) * rest +
+      (index > 0 ? TRANSITION_SECONDS : 0)
+    );
+  }, 0);
+}
+
+/**
+ * The automatic plan of one day. It starts with the warm-up of the day, then takes turns between
+ * the groups of the chosen focus and the groups of the day, until the chosen duration is full.
+ * An exercise that does not fit with all its sets gets fewer sets, down to 2.
+ */
 function autoPicks(tpl: DayTemplate, profile: UserProfile): CustomExercise[] {
-  const groups =
-    profile.equipment === 'kettlebell' ? tpl.kettlebellGroups : tpl.bodyweightGroups;
-  return groups.map((group) =>
-    defaultDose(
-      pickExerciseForGroup(group, profile.difficulty, tpl.variantIndex),
-      profile
-    )
+  const withKettlebell = profile.equipment === 'kettlebell';
+  const [warmUp, ...dayGroups] = withKettlebell
+    ? tpl.kettlebellGroups
+    : tpl.bodyweightGroups;
+  const available = (Object.keys(MUSCLE_GROUP_LABELS) as MuscleGroupId[]).filter(
+    (group) => withKettlebell || !group.startsWith('kettlebell')
   );
+  // the first group of every focus comes before the second group of any
+  const focusGroups = [0, 1, 2]
+    .flatMap((i) => profile.targets.map((target) => FOCUS_GROUPS[target][i]))
+    .filter((group) => available.includes(group));
+
+  const turns: MuscleGroupId[] = [];
+  for (let i = 0; i < Math.max(focusGroups.length, dayGroups.length); i++) {
+    if (focusGroups[i]) turns.push(focusGroups[i]);
+    if (dayGroups[i]) turns.push(dayGroups[i]);
+  }
+  const groups = [...new Set(turns)];
+  // only used when the focus and the day leave time over
+  const otherGroups = available.filter((group) => !groups.includes(group));
+
+  const budget = profile.duration * 60;
+  const pick = (group: MuscleGroupId, round: number) =>
+    pickExerciseForGroup(
+      group,
+      profile.difficulty,
+      ((tpl.variantIndex + round) % 3) as 0 | 1 | 2
+    );
+
+  const picks = [defaultDose(pick(warmUp, 0), profile)];
+  const addFrom = (from: MuscleGroupId[], round: number) => {
+    for (const group of from) {
+      if (picks.length >= CUSTOM_LIMITS.maxExercises) return;
+      const candidate = pick(group, group === warmUp ? round + 1 : round);
+      if (picks.some((p) => p.exerciseId === candidate.id)) continue;
+      const dose = defaultDose(candidate, profile);
+      for (let sets = dose.sets; sets >= Math.min(2, dose.sets); sets--) {
+        const next = [...picks, { ...dose, sets }];
+        if (estimateSeconds(next, profile) <= budget) {
+          picks.push({ ...dose, sets });
+          break;
+        }
+      }
+    }
+  };
+  // each round takes another variant of the same groups
+  const rounds = [0, 1, 2];
+  rounds.forEach((round) => addFrom(groups, round));
+  rounds.forEach((round) => addFrom(otherGroups, round));
+
+  // extra mobility work goes to the end, as a cool-down
+  const isExtraMobility = ({ exerciseId }: CustomExercise, index: number) =>
+    index > 0 && getCatalogExercise(exerciseId)?.muscleGroup === 'hips_mobility';
+  return [
+    ...picks.filter((p, i) => !isExtraMobility(p, i)),
+    ...picks.filter(isExtraMobility),
+  ];
 }
 
 /** The list behind today's workout: the user's own one, or else the automatic plan */
@@ -1029,7 +1119,7 @@ export function buildMultiDaySchedule(
   lang: Language
 ): DayPlanSpec[] {
   const isNl = lang === 'nl';
-  const restSec = profile.intensity >= 8 ? 35 : profile.intensity >= 5 ? 45 : 55;
+  const restSec = restSeconds(profile);
 
   return WEEKLY_SPLIT_TEMPLATE.map((tpl, dayIndex) => {
     const picks = dayIndex === 0 ? getDailyPicks(profile) : autoPicks(tpl, profile);
@@ -1042,12 +1132,7 @@ export function buildMultiDaySchedule(
         order: idx + 1,
         title: ex.title[lang],
         prescription: formatDose(ex, pick),
-        durationSeconds:
-          ex.mode === 'minutes'
-            ? pick.amount * 60
-            : ex.mode === 'seconds'
-              ? pick.amount
-              : Math.max(35, pick.amount * 3),
+        durationSeconds: setSeconds(ex, pick.amount),
         restSeconds: restSec,
         sets: pick.sets,
         cue: ex.cue[lang],

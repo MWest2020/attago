@@ -276,8 +276,8 @@ export const UI_COPY = {
       customActive:
         'Je traint nu met je eigen lijst. Deze keuze geldt pas weer als je teruggaat naar het automatische plan.',
       mine: {
-        summary: (n: number, custom: boolean) =>
-          `${custom ? 'Eigen lijst' : 'Automatisch plan'} · ${n} ${n === 1 ? 'oefening' : 'oefeningen'}`,
+        summary: (n: number, custom: boolean, minutes: number) =>
+          `${custom ? 'Eigen lijst' : 'Automatisch'} · ${n} ${n === 1 ? 'oefening' : 'oefeningen'} · ± ${minutes} min`,
         autoHint: 'Dit is je automatische plan. Pas iets aan en het wordt je eigen lijst.',
         customHint: 'Dit is je eigen lijst voor de training.',
         sets: 'Sets',
@@ -466,8 +466,8 @@ export const UI_COPY = {
       customActive:
         'You are training with your own list. This choice only counts again when you go back to the automatic plan.',
       mine: {
-        summary: (n: number, custom: boolean) =>
-          `${custom ? 'Own list' : 'Automatic plan'} · ${n} ${n === 1 ? 'exercise' : 'exercises'}`,
+        summary: (n: number, custom: boolean, minutes: number) =>
+          `${custom ? 'Own list' : 'Automatic'} · ${n} ${n === 1 ? 'exercise' : 'exercises'} · ± ${minutes} min`,
         autoHint: 'This is your automatic plan. Change something and it becomes your own list.',
         customHint: 'This is your own list for the workout.',
         sets: 'Sets',

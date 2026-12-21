@@ -199,10 +199,10 @@ async function run(name, contextOptions, { phone = false } = {}) {
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${OUT}/${name}-4-mine.png` });
     await page.getByRole('button', { name: 'Back', exact: true }).click();
-    await page.getByRole('button', { name: /^My exercises\s*Own list · 5 exercises/ }).click();
+    await page.getByRole('button', { name: /^My exercises\s*Own list · \d+ exercises/ }).click();
     await page.getByRole('button', { name: 'Back to the automatic plan', exact: true }).click();
     await page.getByRole('button', { name: 'Back', exact: true }).click();
-    await page.getByRole('button', { name: /^My exercises\s*Automatic plan · 4 exercises/ }).waitFor({ timeout: 5000 });
+    await page.getByRole('button', { name: /^My exercises\s*Automatic · \d+ exercises/ }).waitFor({ timeout: 5000 });
     const workout = page.getByRole('button', { name: 'Workout', exact: true });
     if (await workout.isVisible()) await workout.click();
     await page.waitForTimeout(300);

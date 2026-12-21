@@ -14,6 +14,7 @@ import {
   CUSTOM_LIMITS,
   EXERCISE_CATALOG,
   defaultDose,
+  estimateSeconds,
   formatDose,
   getCatalogExercise,
   getDailyPicks,
@@ -185,6 +186,12 @@ export function MyExercises({ profile, lang, onChange }: MyExercisesProps) {
   return (
     <div className="space-y-2">
       <p className={`text-xs leading-snug ${MUTED}`}>
+        {t.summary(
+          picks.length,
+          isCustom,
+          Math.round(estimateSeconds(picks, profile) / 60)
+        )}
+        <br />
         {isCustom ? t.customHint : t.autoHint}
       </p>
 

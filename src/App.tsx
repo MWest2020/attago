@@ -24,6 +24,8 @@ import {
   EXERCISE_CATALOG,
   MUSCLE_GROUP_LABELS,
   buildMultiDaySchedule,
+  estimateSeconds,
+  getDailyPicks,
   sanitizeCustomExercises,
 } from './config/workoutProgram';
 import {
@@ -869,7 +871,9 @@ export default function App() {
                       {t.screen1.exercisesBtn}
                     </span>
                     <span className="font-mono text-[11px] tabular-nums text-[#3E5034] dark:text-[#9AB887]">
-                      {profile.duration}m
+                      {Math.round(
+                        estimateSeconds(getDailyPicks(profile), profile) / 60
+                      )}m
                     </span>
                     {profile.equipment === 'kettlebell' && (
                       <span className="font-mono text-[11px] font-bold text-[#EA580C]">

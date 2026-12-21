@@ -10,7 +10,7 @@ import {
   SlidersHorizontal,
   Target,
 } from 'lucide-react';
-import { getDailyPicks } from '../config/workoutProgram';
+import { estimateSeconds, getDailyPicks } from '../config/workoutProgram';
 import { UI_COPY } from '../data/translations';
 import type {
   Difficulty,
@@ -257,7 +257,7 @@ export function LifeCheckScreen({ profile, plan, lang, onChange }: LifeCheckScre
           </h2>
         </div>
         <div className="flex-1 min-h-0 overflow-y-auto px-3.5 py-3">
-          {section !== 'mine' && section !== 'focus' && profile.customExercises && (
+          {section !== 'mine' && profile.customExercises && (
             <p className="text-xs leading-snug text-[#5A6156] dark:text-[#9CA396] pb-3">
               {t.customActive}
             </p>
@@ -287,7 +287,11 @@ export function LifeCheckScreen({ profile, plan, lang, onChange }: LifeCheckScre
             {t.sections.mine}
           </span>
           <span className="block text-xs text-[#5A6156] dark:text-[#9CA396] mt-0.5">
-            {t.mine.summary(picks.length, profile.customExercises !== undefined)}
+            {t.mine.summary(
+              picks.length,
+              profile.customExercises !== undefined,
+              Math.round(estimateSeconds(picks, profile) / 60)
+            )}
           </span>
         </span>
         <ArrowRight className="w-4 h-4 text-[#EA580C] shrink-0" />
