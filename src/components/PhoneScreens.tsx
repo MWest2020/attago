@@ -1,3 +1,5 @@
+import type { AccessState } from '../access/access';
+import { accessSummary } from './AccessModal';
 import {
   ArrowRight,
   Bell,
@@ -18,7 +20,6 @@ import {
   getAvatarPortrait,
 } from '../data/translations';
 import type {
-  AccessStatus,
   ExerciseItem,
   FigureAppearance,
   Language,
@@ -166,7 +167,7 @@ interface MenuBlocksScreenProps {
   lang: Language;
   theme: ThemeMode;
   appearance: FigureAppearance;
-  accessStatus: AccessStatus;
+  access: AccessState;
   notifications: NotificationPrefs;
   hideHeader?: boolean;
   onOpenFigureModal: () => void;
@@ -181,7 +182,7 @@ export function MenuBlocksScreen({
   lang,
   theme,
   appearance,
-  accessStatus,
+  access,
   notifications,
   hideHeader = false,
   onOpenFigureModal,
@@ -250,17 +251,6 @@ export function MenuBlocksScreen({
       hasNotifDot: notifications.enabled,
     },
   ];
-
-  const accessSub =
-    accessStatus === 'lifetime'
-      ? lang === 'nl'
-        ? 'Ontgrendeld voor het leven · Google Play, App Store & Browser'
-        : 'Unlocked for life · Google Play, App Store & Browser'
-      : accessStatus === 'trial'
-        ? lang === 'nl'
-          ? '7-daagse proefperiode actief · Daarna €1 eenmalig'
-          : '7-day trial active · Then €1 once for life'
-        : t.blocks.access.sub;
 
   return (
     <div className="flex flex-col h-full min-h-0 px-3.5 pb-2 pt-2 justify-between gap-2">
@@ -348,7 +338,7 @@ export function MenuBlocksScreen({
       >
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-10 h-10 rounded-lg bg-[#EA580C] text-white flex items-center justify-center shrink-0">
-            {accessStatus === 'lifetime' ? (
+            {access.status === 'lifetime' ? (
               <ShieldCheck className="w-5 h-5" />
             ) : (
               <Sparkles className="w-5 h-5" />
@@ -356,10 +346,10 @@ export function MenuBlocksScreen({
           </div>
           <div className="min-w-0">
             <div className="font-display text-[16px] font-bold leading-tight tracking-wide">
-              {t.blocks.access.title}
+              {UI_COPY[lang].access.title}
             </div>
             <p className="text-[10px] leading-snug text-[#3D4737] dark:text-[#B9C2B3] line-clamp-2 mt-0.5">
-              {accessSub}
+              {accessSummary(access, lang)}
             </p>
           </div>
         </div>

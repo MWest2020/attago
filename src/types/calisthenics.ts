@@ -121,5 +121,3 @@ export interface GearItem {
   founderNote: { nl: string; en: string };
   specs: { nl: string[]; en: string[] };
 }
-
-export type AccessStatus = 'preview' | 'trial' | 'lifetime';

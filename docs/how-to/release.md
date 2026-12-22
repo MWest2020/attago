@@ -16,7 +16,7 @@ On every PR and every push to main:
    `#site` loads; any script error or request outside the app fails it). Screenshots: the run's artifact `smoke-screenshots`.
 2. **android**: the same `dist/` copied into `android/` (`cap sync`), then `assembleRelease` signed
    with the Attago key (a debug build when the signing secrets are missing, as in PRs from forks).
-   CI checks the package name, target SDK 36, the signature and that INTERNET is the only permission.
+   CI checks the package name, target SDK 36, the signature and that INTERNET and Google Play's BILLING are the only permissions.
    The APK is the run's artifact `attago-apk`; the same build as an Android App Bundle for Google
    Play is the artifact `attago-aab` (signed builds only; never uploaded by CI: play-store.md).
 

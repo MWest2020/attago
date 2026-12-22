@@ -7,12 +7,13 @@ import {
 } from './components/FullscreenExerciseModal';
 import { LandingSite } from './components/LandingSite';
 import {
-  AccessModal,
   FigureModal,
   GearModal,
   OptionsModal,
   ProsModal,
 } from './components/Modals';
+import { useAccess } from './access/access';
+import { AccessModal, accessSummary } from './components/AccessModal';
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { LifeCheckScreen } from './components/LifeCheckScreen';
 import { PhoneFrame } from './components/PhoneFrame';
@@ -39,7 +40,6 @@ import {
 import { searchExercises } from './utils/exerciseSearch';
 import { useRecoloredStudioImage } from './utils/recolorStudioImage';
 import type {
-  AccessStatus,
   BodyType,
   ExerciseAnimationId,
   FigureAppearance,
@@ -166,7 +166,8 @@ export default function App() {
   const [notifications, setNotifications] = useState<NotificationPrefs>(
     getInitialNotifications
   );
-  const [accessStatus, setAccessStatus] = useState<AccessStatus>('preview');
+  const [accessState, access] = useAccess();
+  const inApp = accessState.status !== 'web'; // the Android app
 
   // Sync browser back/forward between Website (#site) and Live App (/)
   useEffect(() => {
@@ -184,6 +185,7 @@ export default function App() {
   };
 
   const openSiteSurface = () => {
+    if (inApp) return; // the website names a price, which only Google Play may do in the app
     setSurface('site');
     if (window.location.hash !== '#site') {
       window.history.pushState(null, '', '#site');
@@ -461,12 +463,11 @@ export default function App() {
     setDemoState({ source: 'plan', index: idx >= 0 ? idx : 0 });
   };
 
-  const ctaLabel =
-    accessStatus === 'lifetime'
-      ? t.topBar.ctaLifetimeActive
-      : accessStatus === 'trial'
-        ? t.topBar.ctaTrialActive
-        : t.topBar.ctaTrial;
+  /** GO: after the free days, starting a workout needs the full version. */
+  const startWorkout = () => {
+    if (access.refresh().locked) setActiveModal('access');
+    else setWorkoutActive(true);
+  };
 
   const renderScreen = (index: 0 | 1 | 2) => {
     if (index === 0) {
@@ -483,7 +484,7 @@ export default function App() {
               setExerciseQuery('');
               setExercisesDrawerOpen(true);
             }}
-            onStartWorkoutFullscreen={() => setWorkoutActive(true)}
+            onStartWorkoutFullscreen={startWorkout}
             onOpenFigureModal={() => setFigureModalOpen(true)}
             onDismissFigureNotif={() => setFigureNotifDismissed(true)}
           />
@@ -510,7 +511,7 @@ export default function App() {
           lang={lang}
           theme={theme}
           appearance={profile.appearance}
-          accessStatus={accessStatus}
+          access={accessState}
           notifications={notifications}
           onOpenFigureModal={() => setFigureModalOpen(true)}
           onOpenPros={() => setActiveModal('pros')}
@@ -530,7 +531,6 @@ export default function App() {
           lang={lang}
           theme={theme}
           appearance={profile.appearance}
-          accessStatus={accessStatus}
           onLaunchApp={openAppSurface}
           onOpenLibrary={() => setDemoState({ source: 'library', index: 0 })}
           onOpenAccess={() => setActiveModal('access')}
@@ -561,6 +561,7 @@ export default function App() {
               aria-label="Screen navigation"
               className="hidden sm:flex items-center gap-3 min-w-0"
             >
+              {!inApp && (
               <button
                 type="button"
                 onClick={openSiteSurface}
@@ -569,6 +570,7 @@ export default function App() {
                 <Globe className="w-3.5 h-3.5" />
                 <span>Website</span>
               </button>
+              )}
 
               <div className="hidden xl:inline-flex items-center p-0.5 rounded-lg bg-black/5 dark:bg-white/[0.06] border border-black/10 dark:border-white/10">
                 <button
@@ -646,7 +648,7 @@ export default function App() {
                 onClick={() => setActiveModal('access')}
                 className="hidden sm:inline-flex items-center h-9 px-4 rounded-lg bg-[#EA580C] hover:bg-[#F97316] text-white text-xs font-bold tracking-wide whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
-                {ctaLabel}
+                {inApp ? accessSummary(accessState, lang) : UI_COPY[lang].access.title}
               </button>
               <button
                 type="button"
@@ -789,7 +791,7 @@ export default function App() {
                     lang={lang}
                     theme={theme}
                     appearance={profile.appearance}
-                    accessStatus={accessStatus}
+                    access={accessState}
                     notifications={notifications}
                     hideHeader
                     onOpenFigureModal={() => {
@@ -819,6 +821,7 @@ export default function App() {
                   />
                 </div>
 
+                {!inApp && (
                 <div className="px-3.5 py-2 border-t border-black/10 dark:border-white/[0.08] shrink-0">
                   <button
                     type="button"
@@ -832,6 +835,7 @@ export default function App() {
                     <span>Website</span>
                   </button>
                 </div>
+                )}
               </div>
             </div>
           )}
@@ -986,7 +990,7 @@ export default function App() {
                     type="button"
                     onClick={() => {
                       setExercisesDrawerOpen(false);
-                      setWorkoutActive(true);
+                      startWorkout();
                     }}
                     className="w-full h-11 rounded-xl bg-[#EA580C] hover:bg-[#F97316] active:scale-[0.98] text-white font-display text-xl font-bold tracking-[0.12em] flex items-center justify-center gap-2 cursor-pointer transition-all"
                   >
@@ -1056,10 +1060,9 @@ export default function App() {
 
       {activeModal === 'access' && (
         <AccessModal
-          accessStatus={accessStatus}
+          state={accessState}
+          access={access}
           lang={lang}
-          onActivateTrial={() => setAccessStatus('trial')}
-          onUnlockLifetime={() => setAccessStatus('lifetime')}
           onClose={() => setActiveModal(null)}
         />
       )}
