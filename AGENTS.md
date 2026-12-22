@@ -26,11 +26,12 @@ and the page title; a few code comments still say "Combat Calisthenics").
   360 px phone (visible, on screen, not covered) and opens the drawer.
 - `src/components/LandingSite.tsx` is a landing page inside the same build, shown at `#site`
   (the Website button in the Menu drawer); the APK always starts in the app.
-- Exercise photos: `src/assets/images/studio_*.jpg`, recoloured for skin tone and outfit in a
-  canvas (`src/utils/recolorStudioImage.ts`). They ship in the APK, so keep them small: JPEG
-  quality ~82, under 300 KB each. AI Studio's originals are 10x larger: CI recompresses any JPEG
-  over 300 KB in its own run (with a warning) and fails only if one stays above; recompress them in
-  the repo too.
+- Exercises show as the animated figure (default), a clip (`src/assets/videos/`, one per exercise,
+  sex and body type) or the 3D athlete. Captions on the clips: `src/utils/clipPhases.ts`.
+- Images: the avatars in `src/assets/images/` are recoloured in a canvas
+  (`src/utils/recolorStudioImage.ts`). They ship in the APK, so keep them small: JPEG quality ~82,
+  under 300 KB each. AI Studio's originals are 10x larger: CI recompresses any JPEG over 300 KB in
+  its own run (with a warning) and fails only if one stays above; recompress them in the repo too.
 - Branding: `scripts/brand-assets.mjs` renders the launcher icons and splash screens in
   `android/app/src/main/res/` and the Play graphics in `docs/store/` from the wordmark (Barlow
   Condensed, `#0B0C0A`, `#EA580C`); `scripts/store-screenshots.mjs` the Play screenshots from

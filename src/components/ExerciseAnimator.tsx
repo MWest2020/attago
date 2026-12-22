@@ -13,8 +13,6 @@ import type {
   PhenotypeId,
   VisualStyle,
 } from '../types/calisthenics';
-import { resolveStudioSequence } from '../utils/studioAnimationEngine';
-import { StudioExerciseStage } from './StudioExerciseStage';
 import { ThreeExerciseStage } from './ThreeExerciseStage';
 import { VideoClipStage } from './VideoClipStage';
 
@@ -1974,19 +1972,10 @@ export function ExerciseAnimator({
   const visualStyle: VisualStyle =
     appearance.visualStyle === 'three3d' ||
     appearance.visualStyle === 'clip' ||
-    appearance.visualStyle === 'studio' ||
     appearance.visualStyle === 'schema'
       ? appearance.visualStyle
-      : 'three3d';
-  const studioSpec = useMemo(
-    () =>
-      resolveStudioSequence(animationId, appearance.bodyType, activePhenotype),
-    [animationId, appearance.bodyType, activePhenotype]
-  );
-  const activeCycleMs =
-    visualStyle === 'studio' ? studioSpec.cycleMs : spec.cycleMs;
-  const usesReactProgressLoop =
-    visualStyle === 'studio' || visualStyle === 'schema';
+      : 'schema';
+  const usesReactProgressLoop = visualStyle === 'schema';
 
   const [internalPaused, setInternalPaused] = useState(false);
   const [showMuscles, setShowMuscles] = useState(true);
@@ -2047,7 +2036,7 @@ export function ExerciseAnimator({
     const tick = (now: number) => {
       if (lastTsRef.current !== null) {
         const dt = Math.min(64, now - lastTsRef.current);
-        setProgress((prev) => (prev + (dt * speed) / activeCycleMs) % 1);
+        setProgress((prev) => (prev + (dt * speed) / spec.cycleMs) % 1);
       }
       lastTsRef.current = now;
       rafRef.current = window.requestAnimationFrame(tick);
@@ -2058,7 +2047,7 @@ export function ExerciseAnimator({
       if (rafRef.current !== null) window.cancelAnimationFrame(rafRef.current);
       lastTsRef.current = null;
     };
-  }, [usesReactProgressLoop, isPaused, isStageVisible, speed, activeCycleMs]);
+  }, [usesReactProgressLoop, isPaused, isStageVisible, speed, spec.cycleMs]);
 
   const bounds = useMemo(() => computeExerciseBounds(spec), [spec]);
   const guidePath = useMemo(() => buildMotionGuidePath(spec), [spec]);
@@ -2277,16 +2266,6 @@ export function ExerciseAnimator({
           ) : (
             <div className="w-full h-full bg-[#0B0E0A]" />
           )
-        ) : visualStyle === 'studio' ? (
-          <StudioExerciseStage
-            animationId={animationId}
-            appearance={appearance}
-            lang={lang}
-            progress={progress}
-            showMuscles={showMuscles}
-            fillContainer={fillContainer}
-            stageAspect={stageSize.w / stageSize.h}
-          />
         ) : (
           <div
             data-testid="schema-exercise-stage"
@@ -3507,16 +3486,12 @@ export function ExerciseAnimator({
               >
                 {(
                   [
-                    { id: 'three3d' as const, label: '3D' },
-                    { id: 'clip' as const, label: 'Clip' },
-                    {
-                      id: 'studio' as const,
-                      label: lang === 'nl' ? 'Foto' : 'Photo',
-                    },
                     {
                       id: 'schema' as const,
                       label: lang === 'nl' ? 'Figuur' : 'Figure',
                     },
+                    { id: 'clip' as const, label: 'Clip' },
+                    { id: 'three3d' as const, label: '3D' },
                   ]
                 ).map((mode) => (
                   <button

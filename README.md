@@ -1,7 +1,7 @@
 # Attago
 
 Attago ("need to get in shape?") is a calisthenics app for adults: a daily bodyweight plan,
-every exercise shown in studio photos or by an animated figure, and a guided workout timer, in
+every exercise shown by an animated figure, a video clip or a 3D athlete, and a guided workout timer, in
 Dutch and English. Mark builds it in the open: it started in Google AI Studio (Gemini), and every
 merge to `main` turns into a new Android APK and a new web demo. Google Play is being prepared:
 [docs/how-to/play-store.md](docs/how-to/play-store.md).

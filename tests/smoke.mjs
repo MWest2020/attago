@@ -172,6 +172,27 @@ async function run(name, contextOptions, { phone = false } = {}) {
     await page.keyboard.press('Escape');
     await overlay.waitFor({ state: 'detached', timeout: 5000 });
   });
+  await step('figure is the default display; clip and 3D work', async () => {
+    await page.getByRole('button', { name: /exercises/i }).first().click();
+    await page.getByRole('button', { name: 'Tap any exercise for full-screen demo', exact: true }).first().click();
+    const overlay = page.getByRole('dialog').first();
+    await overlay.getByTestId('schema-exercise-stage').waitFor({ timeout: 5000 });
+    const modes = overlay.getByRole('group', { name: 'Display mode' });
+    const labels = await modes.getByRole('button').allInnerTexts();
+    if (labels.join() !== 'Figure,Clip,3D') throw new Error(`display modes: ${labels}`);
+    await modes.getByRole('button', { name: 'Clip', exact: true }).click();
+    await overlay.locator('[data-testid="video-clip-stage"][data-has-video="true"]').waitFor({ timeout: 5000 });
+    await page.waitForFunction(
+      () => [...document.querySelectorAll('[role="dialog"] video')].some((v) => v.currentTime > 0.2),
+      null, { timeout: 10000 },
+    );
+    await page.screenshot({ path: `${OUT}/${name}-4-clip.png` });
+    await modes.getByRole('button', { name: '3D', exact: true }).click();
+    await overlay.locator('[data-visual-style="three3d"]').waitFor({ timeout: 10000 });
+    await modes.getByRole('button', { name: 'Figure', exact: true }).click();
+    await page.keyboard.press('Escape');
+    await overlay.waitFor({ state: 'detached', timeout: 5000 });
+  });
   await step('an exercise can be searched and opened', async () => {
     await page.getByRole('button', { name: /exercises/i }).first().click();
     const drawer = page.getByRole('dialog', { name: /exercises/i }).first();
@@ -186,6 +207,20 @@ async function run(name, contextOptions, { phone = false } = {}) {
     await overlay.waitFor({ state: 'visible', timeout: 5000 });
     await page.keyboard.press('Escape');
     await overlay.waitFor({ state: 'detached', timeout: 5000 });
+  });
+  await step('My Life on a low screen (a phone on its side): tiles keep their size', async () => {
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: 740, height: 360 });
+    await page.getByRole('button', { name: 'My Life', exact: true }).first().click();
+    const tile = page.getByRole('button', { name: /^Focus/ });
+    await tile.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${OUT}/${name}-4-low.png` });
+    const squeezed = await tile.evaluate((el) => el.scrollHeight - el.clientHeight);
+    if (squeezed > 1) throw new Error(`the text sticks ${squeezed} px out of the tile`);
+    await page.setViewportSize(size);
+    const workout = page.getByRole('button', { name: 'Workout', exact: true });
+    if (await workout.isVisible()) await workout.click();
+    await page.waitForTimeout(300);
   });
   await step('My exercises: change, add and reset the own list', async () => {
     const life = page.getByRole('button', { name: 'My Life', exact: true });

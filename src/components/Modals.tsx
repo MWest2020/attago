@@ -189,39 +189,34 @@ export function FigureModal({
           />
         </div>
 
-        {/* Visual Style: 3D Athlete (60fps), Offline Video Clip, Studio Photo, or Anatomical Figure */}
+        {/* Visual Style: Anatomical Figure (default), Offline Video Clip, or 3D Athlete */}
         <div className="space-y-1.5">
           <div className="text-xs font-semibold uppercase tracking-wider text-[#4A5D3F] dark:text-[#8AA678]">
             {lang === 'nl' ? 'Weergave Stijl' : 'Display Mode'}
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             {(
               [
                 {
-                  id: 'three3d' as const,
-                  label: lang === 'nl' ? '3D Atleet' : '3D Athlete',
+                  id: 'schema' as const,
+                  label: lang === 'nl' ? 'Figuur' : 'Figure',
                 },
                 {
                   id: 'clip' as const,
-                  label: lang === 'nl' ? 'Video Clip' : 'Video Clip',
+                  label: 'Video Clip',
                 },
                 {
-                  id: 'studio' as const,
-                  label: lang === 'nl' ? 'Studio Foto' : 'Studio Photo',
-                },
-                {
-                  id: 'schema' as const,
-                  label: lang === 'nl' ? 'Figuur' : 'Figure',
+                  id: 'three3d' as const,
+                  label: lang === 'nl' ? '3D Atleet' : '3D Athlete',
                 },
               ]
             ).map((opt) => {
               const currentStyle =
                 appearance.visualStyle === 'three3d' ||
                 appearance.visualStyle === 'clip' ||
-                appearance.visualStyle === 'studio' ||
                 appearance.visualStyle === 'schema'
                   ? appearance.visualStyle
-                  : 'three3d';
+                  : 'schema';
               const active = currentStyle === opt.id;
               return (
                 <button

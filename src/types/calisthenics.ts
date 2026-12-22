@@ -8,7 +8,7 @@ export type SkinToneId = 'light' | 'warm_light' | 'olive' | 'brown' | 'deep';
 export type HairColorId = 'black' | 'brown' | 'blonde' | 'auburn' | 'grey';
 export type OutfitColorId = 'olive' | 'black' | 'orange' | 'navy' | 'sand';
 export type PhenotypeId = 'europe' | 'africa' | 'asia' | 'latam';
-export type VisualStyle = 'three3d' | 'clip' | 'studio' | 'schema';
+export type VisualStyle = 'three3d' | 'clip' | 'schema';
 
 export interface FigureAppearance {
   bodyType: BodyType;

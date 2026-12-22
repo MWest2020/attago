@@ -105,10 +105,9 @@ function getInitialProfile(): UserProfile {
         visualStyle:
           parsed.appearance?.visualStyle === 'three3d' ||
           parsed.appearance?.visualStyle === 'clip' ||
-          parsed.appearance?.visualStyle === 'studio' ||
           parsed.appearance?.visualStyle === 'schema'
             ? parsed.appearance.visualStyle
-            : 'clip',
+            : 'schema',
       },
       targets:
         Array.isArray(parsed.targets) && parsed.targets.length > 0

@@ -7,19 +7,17 @@ import type {
   VisualStyle,
 } from '../types/calisthenics';
 import {
-  computeStudioFrameState,
-  resolveStudioSequence,
-} from '../utils/studioAnimationEngine';
+  type ClipMuscleZone,
+  getClipInfo,
+  getClipPhase,
+} from '../utils/clipPhases';
 import { CLIP_ACTION_RANGE, computeClipFrame } from '../utils/clipFraming';
 import {
-  getClipFallbackPoster,
   getExpectedClipFilename,
   resolveBundledClip,
 } from '../utils/videoClipRegistry';
 
-type MuscleZone = 'chest' | 'core' | 'back' | 'hips' | 'legs' | 'arms';
-
-const MUSCLE_LABELS: Record<MuscleZone, { nl: string; en: string }> = {
+const MUSCLE_LABELS: Record<ClipMuscleZone, { nl: string; en: string }> = {
   chest: { nl: 'Borst', en: 'Chest' },
   back: { nl: 'Rug', en: 'Back' },
   core: { nl: 'Core & Buik', en: 'Core & Abs' },
@@ -62,14 +60,7 @@ export function VideoClipStage({
     () => resolveBundledClip(animationId, appearance.bodyType, phenotype),
     [animationId, appearance.bodyType, phenotype]
   );
-  const studioSpec = useMemo(
-    () => resolveStudioSequence(animationId, appearance.bodyType, phenotype),
-    [animationId, appearance.bodyType, phenotype]
-  );
-  const fallbackPoster = useMemo(
-    () => getClipFallbackPoster(animationId, appearance.bodyType, phenotype),
-    [animationId, appearance.bodyType, phenotype]
-  );
+  const clipInfo = useMemo(() => getClipInfo(animationId), [animationId]);
   const expectedPath = useMemo(
     () => getExpectedClipFilename(animationId, appearance.bodyType, phenotype),
     [animationId, appearance.bodyType, phenotype]
@@ -114,7 +105,7 @@ export function VideoClipStage({
     [stageSize, customClip, animationId]
   );
   const hasBackdropAbove = clipFrame.top > 1;
-  const posterSrc = bundled?.poster ?? fallbackPoster;
+  const posterSrc = bundled?.poster;
 
   useEffect(() => {
     setVideoError(false);
@@ -156,10 +147,7 @@ export function VideoClipStage({
     setCustomVersion((v) => v + 1);
   };
 
-  const frameState = useMemo(
-    () => computeStudioFrameState(studioSpec, clipProgress),
-    [studioSpec, clipProgress]
-  );
+  const phase = getClipPhase(clipInfo, clipProgress);
 
   return (
     <div
@@ -228,12 +216,6 @@ export function VideoClipStage({
         </video>
       ) : (
         <div className="relative w-full h-full">
-          <img
-            src={fallbackPoster}
-            alt={frameState.phase[lang]}
-            referrerPolicy="no-referrer"
-            className="w-full h-full object-cover opacity-45"
-          />
           <div className="absolute inset-0 bg-[#0B0E0A]/65 flex flex-col items-center justify-center p-4 text-center">
             <div className="max-w-sm space-y-2.5">
               <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#FF8A50]">
@@ -286,7 +268,7 @@ export function VideoClipStage({
       <div className="absolute top-2.5 left-3 right-3 z-10 flex items-start justify-between gap-2 pointer-events-none">
         {showMuscles ? (
           <div className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 px-2.5 py-1 rounded-lg bg-[#0B0E0A]/80 border border-white/10 text-[10.5px] sm:text-[11px] font-semibold text-[#F4F5F0]">
-            {studioSpec.activeZones.map((zone, idx) => (
+            {clipInfo.activeZones.map((zone, idx) => (
               <span key={zone} className="inline-flex items-center gap-1.5">
                 {idx > 0 && (
                   <span aria-hidden="true" className="text-white/35">
@@ -336,7 +318,7 @@ export function VideoClipStage({
           }`}
         >
           {hasVideo
-            ? frameState.phase[lang]
+            ? phase[lang]
             : lang === 'nl'
               ? 'Geen clip gebundeld voor deze oefening'
               : 'No bundled clip for this exercise yet'}
