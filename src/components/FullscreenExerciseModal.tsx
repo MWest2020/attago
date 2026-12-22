@@ -311,9 +311,10 @@ export function FullscreenWorkoutModal({
       {/* Top Bar */}
       <div className="flex items-center justify-between gap-4 px-4 sm:px-8 py-3 border-b border-black/10 dark:border-white/[0.08] shrink-0">
         <div className="min-w-0">
-          <div className="flex items-center gap-2 text-xs font-mono tabular-nums text-[#4A5D3F] dark:text-[#8AA678]">
-            <span>{t.sessionTitle}</span>
-            <span aria-hidden="true">·</span>
+          <div className="flex items-center gap-2 text-xs font-mono tabular-nums whitespace-nowrap text-[#4A5D3F] dark:text-[#8AA678]">
+            {/* no room for the title next to the buttons on a phone */}
+            <span className="hidden sm:inline">{t.sessionTitle}</span>
+            <span className="hidden sm:inline" aria-hidden="true">·</span>
             <span>
               {exIdx + 1} / {exercises.length}
             </span>
