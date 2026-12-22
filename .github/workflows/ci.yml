@@ -181,8 +181,9 @@ jobs:
           build() { JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --no-daemon --console=plain -PattagoVersionCode="$RUN_NUMBER" assembleDebug; }
           build || { echo "::warning::Gradle failed, retrying once in 60 s"; sleep 60; build; }
           cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/attago.apk"
-      # What was built: the package name, the target SDK, a valid signature, and the only permission
-      # INTERNET (no location, camera, contacts or anything a tracking SDK would add).
+      # What was built: the package name, the target SDK, a valid signature, and the only permissions
+      # INTERNET and Google Play's BILLING for the €1 unlock (no location, camera, contacts or
+      # anything a tracking SDK would add).
       - name: Check the APK
         run: |
           if [ "$HAVE_KEY" != true ] && [ "$GITHUB_EVENT_NAME" = push ]; then
@@ -193,8 +194,8 @@ jobs:
           "$bt/aapt2" dump badging "$apk" | tee badging.txt | grep -E "^package|targetSdkVersion|uses-permission|application-label:"
           grep -q "^package: name='work.westerweel.attago'" badging.txt || { echo "::error::wrong package name"; exit 1; }
           grep -q "^targetSdkVersion:'36'" badging.txt || { echo "::error::target SDK is not 36"; exit 1; }
-          if grep "^uses-permission" badging.txt | grep -v -e "name='android.permission.INTERNET'" -e "name='work.westerweel.attago.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'"; then
-            echo "::error::the APK asks for a permission other than INTERNET (above)"; exit 1
+          if grep "^uses-permission" badging.txt | grep -v -e "name='android.permission.INTERNET'" -e "name='com.android.vending.BILLING'" -e "name='work.westerweel.attago.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'"; then
+            echo "::error::the APK asks for a permission other than INTERNET and BILLING (above)"; exit 1
           fi
           "$bt/apksigner" verify --print-certs "$apk" > certs.txt 2>&1 || { cat certs.txt; echo "::error::the APK signature does not verify"; exit 1; }
           cat certs.txt

@@ -66,22 +66,22 @@ item → **Start** (or **Manage**) → answer → **Save**:
 | Item | Answer |
 |---|---|
 | Privacy policy | `https://attago.pages.dev/privacy` |
-| App access | *All functionality in my app is available without any access restrictions* |
+| App access | *All or some functionality is restricted*: "The first 7 days are free. After that, starting a workout needs the one-time purchase `full_unlock`; no login." |
 | Ads | *No, my app does not contain ads* |
-| Content rating | email `mark@westerweel.work`, category *All other app types*; every question *No* (no violence, sexual content, bad language, drugs, gambling; users cannot talk to each other or share content; no location sharing; no digital purchases) → **Submit**. Expected: PEGI 3 / Everyone |
+| Content rating | email `mark@westerweel.work`, category *All other app types*; every question *No* (no violence, sexual content, bad language, drugs, gambling; users cannot talk to each other or share content; no location sharing), except *digital purchases*: **Yes** (the €1 unlock) → **Submit**. Expected: PEGI 3 / Everyone |
 | Target audience and content | age group *18 and over* only; *Does your app unintentionally appeal to children?* *No* |
 | News app | *No* |
-| Data safety | *Does your app collect or share any of the required user data types?* **No**. (Everything stays on the device in `localStorage`, the app makes no network requests, there is no account; Play does not count data that never leaves the device as collected.) Then **Next** → **Save** |
+| Data safety | *Does your app collect or share any of the required user data types?* **No**. (Everything stays on the device in `localStorage`, the app itself makes no network requests, there is no account; Google Play handles the payment, which Google does not count as data the app collects; Play does not count data that never leaves the device as collected.) Then **Next** → **Save** |
 | Government app | *No* |
 | Financial features | *My app doesn't provide any financial features* |
 | Health apps | tick *Activity and fitness* (exercise plans and a workout timer); nothing else; no Health Connect |
-| Advertising ID | *No* (no advertising ID; the app has no ad or analytics SDK and only the INTERNET permission) |
+| Advertising ID | *No* (no advertising ID; the app has no ad or analytics SDK and only the INTERNET and BILLING permissions) |
 
 Why the Data safety answer is "No": `src/` stores the profile, the figure, language, theme,
 reminder settings, visit count and the feedback form in `localStorage` only; the feedback form does
 not send anything; `mailto:` links open the user's own mail app; the smoke test fails on any request
-outside the app; the APK asks for INTERNET only and has `allowBackup="false"`. If the app ever sends
-anything (an AI feature, a payment), this answer and `public/privacy.html` change first.
+outside the app; the APK asks for INTERNET and BILLING only and has `allowBackup="false"`. If the app ever sends
+anything (an AI feature, counting devices per code), this answer and `public/privacy.html` change first.
 
 ## 4. The store listing [Mark, or agent once step 2 is done]
 
@@ -106,6 +106,8 @@ Zin om fit te worden? Attago geeft je elke dag een korte training met je eigen l
 • Een begeleide workout: druk op GO en de timer neemt je door elke set, met korte aanwijzingen voor de juiste houding.
 • Lichaamsgewicht of kettlebell: train zonder spullen, of voeg een kettlebell toe.
 • Nederlands en Engels, licht en donker thema.
+
+De eerste 7 dagen zijn gratis. Daarna start je je workouts met één eenmalige aankoop: geen abonnement.
 
 Privacy voorop: geen account, geen advertenties, geen tracking. Je plan en je instellingen blijven op je telefoon.
 
@@ -133,6 +135,8 @@ Need to get in shape? Attago gives you a short bodyweight workout every day, fit
 • A guided workout: tap GO and the timer takes you through every set, with short cues for good form.
 • Bodyweight or kettlebell: train with no gear, or add a kettlebell.
 • Dutch and English, light and dark theme.
+
+The first 7 days are free. After that, one single purchase keeps your workouts going: no subscription.
 
 Privacy first: no account, no ads, no tracking. Your plan and your settings stay on your phone.
 
@@ -176,7 +180,32 @@ internal testing → **Add to release** → release notes → **Next** → **Sav
 Review of a new app usually takes a few days. Promoting a later build [agent, with Mark's yes] is
 `edits.tracks.update` on track `production` with that version code (staged rollout possible).
 
-Before production, decide on the €1 unlock (issue labelled `waiting-on-mark`): the app shows a
-"7 days free, then €1 for life" screen and an unlock button that unlocks without any payment. Play
-requires Play Billing for a paid unlock, and a purchase button that does not charge reads as
-misleading.
+Before production, the €1 unlock (section 7) has to work on a phone from the internal track.
+
+## 7. The €1 unlock [Mark]
+
+The app sells one product through Google Play (`src/access/playBilling.ts`, the same way as Bazibo
+and Cortibo). Play Console allows products only after a build with the BILLING permission has been
+uploaded, so do step 5 first.
+
+1. `play.google.com/console` → **Attago** → **Monetise with Play** → **Products** → **One-time
+   products** → **Create one-time product**: product ID `full_unlock` (exactly; it can never be
+   changed), name `Volledige versie`, description `Alle begeleide workouts, één keer betalen.`,
+   purchase option type **Buy**, price `€ 1,00` → **Activate**.
+2. Console home → **Settings** → **License testing** → add the testers' list from step 5 → **Save
+   changes**. Testers pay with a test card and are not charged.
+3. Install Attago from the internal test link (not the APK from GitHub: Google Play sells nothing to
+   that one) and buy the full version from the Menu. Then uninstall, install again and check that the
+   app is open without paying.
+
+What to know:
+
+- The 7 free days are counted on the phone; clearing the app's data starts them again.
+- A phone where Google Play never offered the product (the APK from GitHub) is not locked after the
+  7 days: there would be no way to pay.
+- A refund in Play Console locks the app again the next time it reaches Google Play.
+- A `BZB1.` code from Bazibo or Cortibo opens Attago too, checked on the phone. Devices are not
+  counted yet: `api.westerweel.work` must first know the app (`attago` in `NETNL_BAZIBO_APP_LIMITS`,
+  MWest2020/internetnl-cli docs/reference/bazibo-store-claim.md), and then `public/privacy.html` and
+  Data safety change before the app sends anything. The same page lists what is needed to give an
+  Attago buyer a code for the other apps.

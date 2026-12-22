@@ -9,7 +9,6 @@ import {
   Moon,
   ShieldCheck,
   ShoppingBag,
-  Sparkles,
   Star,
   Sun,
   UserCheck,
@@ -25,7 +24,6 @@ import {
   getAvatarPortrait,
 } from '../data/translations';
 import type {
-  AccessStatus,
   ExerciseAnimationId,
   FigureAppearance,
   GeneratedPlan,
@@ -50,7 +48,7 @@ interface ModalShellProps {
   children: ReactNode;
 }
 
-function ModalShell({
+export function ModalShell({
   title,
   subtitle,
   onClose,
@@ -641,94 +639,7 @@ export function GearModal({ lang, onClose }: GearModalProps) {
 }
 
 /* ============================================================================
- * 4. €1 LIFETIME UNLOCK & 7-DAY TRIAL MODAL
- * ========================================================================== */
-interface AccessModalProps {
-  accessStatus: AccessStatus;
-  lang: Language;
-  onActivateTrial: () => void;
-  onUnlockLifetime: () => void;
-  onClose: () => void;
-}
-
-export function AccessModal({
-  accessStatus,
-  lang,
-  onActivateTrial,
-  onUnlockLifetime,
-  onClose,
-}: AccessModalProps) {
-  const m = UI_COPY[lang].modals;
-
-  return (
-    <ModalShell
-      title={m.accessTitle}
-      subtitle={m.accessSub}
-      onClose={onClose}
-      closeLabel={m.close}
-      maxWidthClass="max-w-lg"
-    >
-      <div className="space-y-4">
-        <div className="grid grid-cols-3 gap-2 text-center">
-          {['Google Play', 'App Store', 'Browser'].map((platform) => (
-            <div
-              key={platform}
-              className="rounded-lg bg-white dark:bg-[#191D16] border border-black/10 dark:border-white/10 py-2 px-2 text-xs font-semibold"
-            >
-              {platform}
-            </div>
-          ))}
-        </div>
-
-        <ul className="space-y-2">
-          {m.accessBullets.map((line) => (
-            <li
-              key={line}
-              className="flex items-start gap-2 text-xs leading-relaxed"
-            >
-              <Check className="w-4 h-4 text-[#4A5D3F] dark:text-[#8AA678] shrink-0 mt-0.5" />
-              <span>{line}</span>
-            </li>
-          ))}
-        </ul>
-
-        <div className="grid sm:grid-cols-2 gap-2.5 pt-2">
-          <button
-            type="button"
-            onClick={onActivateTrial}
-            disabled={accessStatus === 'trial' || accessStatus === 'lifetime'}
-            className="h-11 rounded-lg bg-[#E4E7DF] dark:bg-[#1E231B] hover:bg-[#D5D9CF] dark:hover:bg-[#293025] disabled:opacity-60 border border-black/10 dark:border-white/10 text-xs font-bold cursor-pointer"
-          >
-            {accessStatus === 'trial'
-              ? lang === 'nl'
-                ? '7-Daagse Proef Actief'
-                : '7-Day Trial Active'
-              : m.startTrialBtn}
-          </button>
-
-          <button
-            type="button"
-            onClick={onUnlockLifetime}
-            disabled={accessStatus === 'lifetime'}
-            className="h-11 rounded-lg bg-[#EA580C] hover:bg-[#F97316] disabled:opacity-75 text-white font-display text-base font-bold tracking-wider flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <Sparkles className="w-4 h-4" />
-            <span>
-              {accessStatus === 'lifetime'
-                ? lang === 'nl'
-                  ? 'Lifetime Ontgrendeld'
-                  : 'Lifetime Unlocked'
-                : m.unlockBtn}
-            </span>
-          </button>
-        </div>
-      </div>
-    </ModalShell>
-  );
-}
-
-/* ============================================================================
- * 5. APP OPTIONS & PROTOTYPE FEEDBACK MODAL (Light/Dark, NL/EN, Notifications)
+ * 4. APP OPTIONS & PROTOTYPE FEEDBACK MODAL (Light/Dark, NL/EN, Notifications)
  * ========================================================================== */
 interface OptionsModalProps {
   theme: ThemeMode;

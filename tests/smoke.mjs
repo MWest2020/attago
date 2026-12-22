@@ -9,6 +9,7 @@ import { createServer } from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { chromium, devices } from 'playwright';
+import { fakePlay } from './fake-play.mjs';
 
 const DIST = new URL('../dist/', import.meta.url).pathname;
 const OUT = 'test-results';
@@ -263,10 +264,93 @@ async function run(name, contextOptions, { phone = false } = {}) {
   if (problems.length) failures.push(...problems.map((p) => `${name}: ${p}`));
 }
 
+/** The Android app with a fake Google Play: free days, then the €1 unlock, a cancelled and a real
+ *  order, and a restore on a new phone. Also: no price of ours and no other place to pay in the app. */
+async function runPurchase() {
+  const problems = [];
+  const open = async (label, { order, daysAgo = 0, bought = false }, fn) => {
+    const context = await browser.newContext({ ...devices['Pixel 7'], locale: 'nl-NL' });
+    const page = await context.newPage();
+    page.on('pageerror', (e) => problems.push(`${label}: script error: ${e.message}`));
+    await page.addInitScript(fakePlay, { order });
+    await page.addInitScript(([start, owned]) => {
+      if (localStorage.getItem('attago_trial_start')) return;
+      localStorage.setItem('attago_trial_start', String(start));
+      if (owned) localStorage.setItem('__play_owned', '1');
+    }, [Date.now() - daysAgo * 86400000, bought]);
+    try {
+      await page.goto(origin, { waitUntil: 'networkidle' });
+      await fn(page);
+      console.log(`  ok  purchase: ${label}`);
+    } catch (e) {
+      problems.push(`${label}: ${e.message.split('\n')[0]}`);
+      await page.screenshot({ path: `${OUT}/purchase-FAILED.png` }).catch(() => {});
+    }
+    await context.close();
+  };
+  const go = (page) => page.getByRole('button', { name: /^go$/i }).first().click();
+  const screen = (page) => page.getByRole('dialog', { name: 'Volledige versie', exact: true });
+  const workoutRuns = async (page) => {
+    await page.getByRole('dialog').first().waitFor({ timeout: 5000 });
+    if (await screen(page).isVisible()) throw new Error('the workout is locked');
+  };
+
+  await open('a workout starts in the free days', { daysAgo: 3 }, async (page) => {
+    await page.getByRole('button', { name: 'Menu', exact: true }).click();
+    const menu = page.getByRole('dialog').first();
+    await menu.getByText('Nog 4 dagen gratis').waitFor({ timeout: 5000 });
+    if (await menu.getByRole('button', { name: 'Website' }).count()) throw new Error('the app links to the website');
+    await page.keyboard.press('Escape');
+    await go(page);
+    await workoutRuns(page);
+  });
+  await open('after 7 days GO asks for the full version; buying it opens the app for good', { daysAgo: 8 }, async (page) => {
+    await go(page);
+    await screen(page).getByRole('button', { name: 'KOOP VOOR € 1,00' }).waitFor({ timeout: 5000 });
+    await page.screenshot({ path: `${OUT}/purchase-1-locked.png` });
+    const text = await screen(page).innerText();
+    if (/€1|stripe|ideal|website|https?:|app store|bazibo|cortibo/i.test(text)) throw new Error(`not allowed in the app: ${text}`);
+    await screen(page).getByRole('button', { name: /^KOOP/ }).click();
+    await screen(page).getByText('Gelukt, bedankt!').waitFor({ timeout: 5000 });
+    await page.screenshot({ path: `${OUT}/purchase-2-bought.png` });
+    const { finished, product } = await page.evaluate(() => window.__play);
+    if (finished !== 1 || product.id !== 'full_unlock') throw new Error(`the purchase was not finished: ${finished} ${product.id}`);
+    await page.reload({ waitUntil: 'networkidle' });
+    await go(page);
+    await workoutRuns(page);
+  });
+  await open('a cancelled order and a wrong code stay locked', { daysAgo: 8, order: 'cancel' }, async (page) => {
+    await go(page);
+    await screen(page).getByRole('button', { name: /^KOOP/ }).click();
+    await screen(page).getByText('Er is niets afgeschreven.').waitFor({ timeout: 5000 });
+    await screen(page).getByRole('button', { name: 'Aankoop herstellen' }).click();
+    await screen(page).getByText('Geen aankoop gevonden').waitFor({ timeout: 5000 });
+    await screen(page).getByLabel('Al een code? Vul hem hier in').fill('BZB1.fout');
+    await screen(page).getByRole('button', { name: 'Gebruik', exact: true }).click();
+    await screen(page).getByText('Dit is geen geldige code.').waitFor({ timeout: 5000 });
+    await page.keyboard.press('Escape');
+    await go(page);
+    await screen(page).waitFor({ timeout: 5000 });
+  });
+  await open('a new phone finds the earlier purchase by itself', { daysAgo: 8, bought: true }, async (page) => {
+    await go(page);
+    await workoutRuns(page);
+  });
+  failures.push(...problems.map((p) => `purchase: ${p}`));
+}
+
+// all parts, or only the ones named: node tests/smoke.mjs purchase phone
+const parts = {
+  purchase: runPurchase,
+  phone: () => run('phone', devices['Pixel 7'], { phone: true }),
+  'small-phone': () => run('small-phone', { ...devices['Galaxy S9+'], viewport: { width: 360, height: 740 } }, { phone: true }),
+  desktop: () => run('desktop', { viewport: { width: 1440, height: 900 } }),
+};
+const chosen = process.argv.slice(2);
+const unknown = chosen.filter((name) => !parts[name]);
 try {
-  await run('phone', devices['Pixel 7'], { phone: true });
-  await run('small-phone', { ...devices['Galaxy S9+'], viewport: { width: 360, height: 740 } }, { phone: true });
-  await run('desktop', { viewport: { width: 1440, height: 900 } });
+  if (unknown.length) throw new Error(`unknown part: ${unknown.join(', ')}`);
+  for (const name of chosen.length ? chosen : Object.keys(parts)) await parts[name]();
 } finally {
   await browser.close();
   server.close();

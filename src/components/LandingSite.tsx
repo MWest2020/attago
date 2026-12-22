@@ -8,7 +8,6 @@ import {
   Mail,
   Moon,
   Play,
-  ShieldCheck,
   ShoppingBag,
   Smartphone,
   Sparkles,
@@ -23,7 +22,6 @@ import {
 } from '../config/workoutProgram';
 import { ASSETS } from '../data/translations';
 import type {
-  AccessStatus,
   BodyType,
   ExerciseAnimationId,
   FigureAppearance,
@@ -37,7 +35,6 @@ interface LandingSiteProps {
   lang: Language;
   theme: ThemeMode;
   appearance: FigureAppearance;
-  accessStatus: AccessStatus;
   onLaunchApp: (screenIndex?: 0 | 1 | 2) => void;
   onOpenLibrary: () => void;
   onOpenAccess: () => void;
@@ -76,7 +73,6 @@ export function LandingSite({
   lang,
   theme,
   appearance,
-  accessStatus,
   onLaunchApp,
   onOpenLibrary,
   onOpenAccess,
@@ -219,8 +215,8 @@ export function LandingSite({
           <div className="lg:col-span-6 space-y-6">
             <div className="text-xs font-semibold uppercase tracking-[0.18em] text-[#4A5D3F] dark:text-[#8AA678]">
               {isNl
-                ? 'GOOGLE PLAY · APP STORE · BROWSER · BETA'
-                : 'GOOGLE PLAY · APP STORE · BROWSER · BETA'}
+                ? 'ANDROID · BROWSER · BETA'
+                : 'ANDROID · BROWSER · BETA'}
             </div>
 
             <h1 className="font-display text-5xl sm:text-6xl font-bold tracking-tight leading-[0.96]">
@@ -462,8 +458,8 @@ export function LandingSite({
             </h2>
             <p className="text-sm sm:text-base text-[#2F3B28] dark:text-[#CDD5C7] leading-relaxed">
               {isNl
-                ? 'Beschikbaar op Google Play, Apple App Store en direct in de browser. Geen maandelijkse kosten, geen verborgen upsells — gewoon duurzaam sterker worden.'
-                : 'Available on Google Play, Apple App Store, and right in your browser. No monthly fees, no hidden upsells — just steady bodyweight and kettlebell progress.'}
+                ? 'Probeer nu de gratis webdemo. De Android-app komt op Google Play. Geen maandelijkse kosten, geen verborgen upsells — gewoon duurzaam sterker worden.'
+                : 'Try the free web demo now. The Android app is coming to Google Play. No monthly fees, no hidden upsells — just steady bodyweight and kettlebell progress.'}
             </p>
           </div>
 
@@ -473,20 +469,8 @@ export function LandingSite({
               onClick={onOpenAccess}
               className="h-12 px-6 rounded-lg bg-[#EA580C] hover:bg-[#F97316] text-white font-display text-lg font-bold tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-colors"
             >
-              {accessStatus === 'lifetime' ? (
-                <ShieldCheck className="w-5 h-5" />
-              ) : (
-                <Sparkles className="w-5 h-5" />
-              )}
-              <span>
-                {accessStatus === 'lifetime'
-                  ? isNl
-                    ? 'LIFETIME ACTIEF'
-                    : 'LIFETIME ACTIVE'
-                  : isNl
-                    ? 'START 7 DAGEN GRATIS / €1 UNLOCK'
-                    : 'START 7-DAY TRIAL / €1 UNLOCK'}
-              </span>
+              <Sparkles className="w-5 h-5" />
+              <span>{isNl ? '7 DAGEN GRATIS / €1 UNLOCK' : '7 DAYS FREE / €1 UNLOCK'}</span>
             </button>
             <button
               type="button"
