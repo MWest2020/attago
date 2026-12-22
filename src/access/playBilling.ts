@@ -76,14 +76,14 @@ export function createPlayBilling(
   async function findPlugin() {
     for (let waited = 0; waited <= pluginWaitMs; waited += 100) {
       plugin = (win as AppWindow).CdvPurchase;
-      if (plugin) return true;
+      if (plugin?.store) return true;
       await wait(100);
     }
     return false;
   }
 
   async function connect(): Promise<StoreResult> {
-    if (!plugin && !(await findPlugin())) return NO_STORE;
+    if (!plugin?.store && !(await findPlugin())) return NO_STORE;
     const { store, Platform, ProductType, LogLevel } = plugin!;
     try {
       if (registered) {
