@@ -259,6 +259,17 @@ async function run(name, contextOptions, { phone = false } = {}) {
     await page.getByRole('button', { name: /€1 UNLOCK/i }).first().waitFor({ timeout: 10000 });
     await page.screenshot({ path: `${OUT}/${name}-6-site.png`, fullPage: true });
   });
+  // The menu is hidden on a phone; a link in it has to scroll the website, not open the app.
+  const siteLinks = page.getByRole('navigation', { name: 'Website navigation' }).getByRole('link');
+  if (await siteLinks.first().isVisible()) {
+    await step('the menu of the website stays on the website', async () => {
+      const hrefs = await siteLinks.evaluateAll((links) => links.map((a) => a.getAttribute('href')));
+      for (const href of hrefs) {
+        await page.locator(`nav a[href="${href}"]`).click({ timeout: 5000 });
+        await page.locator(href).waitFor({ timeout: 5000 });
+      }
+    });
+  }
 
   await context.close();
   if (problems.length) failures.push(...problems.map((p) => `${name}: ${p}`));

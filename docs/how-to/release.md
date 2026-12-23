@@ -83,3 +83,8 @@ For Google Play this key is the upload key (Play App Signing; Google keeps the a
 Pages project `attago` (production branch `main`) in Mark's account; the repo secrets
 `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` deploy to it. Without them the Pages steps skip
 and the APK still builds.
+
+`attago.nl` (registered 23 December 2026, DNS at Cloudflare) is meant as a custom domain on this same
+project: Cloudflare dashboard → Workers & Pages → attago → Custom domains. Every publish then reaches
+both addresses. Keep `attago.pages.dev` working: the CI checks it and the Play listing links its
+`/privacy`.
