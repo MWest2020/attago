@@ -53,6 +53,9 @@ import type {
 type MenuModalKind = 'pros' | 'gear' | 'access' | 'options' | null;
 type SurfaceMode = 'site' | 'app';
 
+// The website and the sections its own menu links to; any other address opens the app.
+const SITE_HASHES = ['#site', '#top', '#screens', '#your-plan', '#catalog', '#pricing', '#partners'];
+
 function getSurfaceFromLocation(): SurfaceMode {
   if (typeof window === 'undefined') return 'app';
   const cap = (
@@ -64,7 +67,7 @@ function getSurfaceFromLocation(): SurfaceMode {
   if (isCapacitorNative) return 'app';
   const hash = window.location.hash.toLowerCase();
   const params = new URLSearchParams(window.location.search);
-  if (hash === '#site' || params.get('mode') === 'site') {
+  if (SITE_HASHES.includes(hash) || params.get('mode') === 'site') {
     return 'site';
   }
   return 'app';
@@ -179,7 +182,7 @@ export default function App() {
   const openAppSurface = (screenIndex?: 0 | 1 | 2) => {
     if (typeof screenIndex === 'number') setActiveScreen(screenIndex);
     setSurface('app');
-    if (window.location.hash === '#site') {
+    if (SITE_HASHES.includes(window.location.hash)) {
       window.history.pushState(null, '', window.location.pathname + window.location.search);
     }
   };

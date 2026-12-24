@@ -85,8 +85,10 @@ The APK needs JDK 21 and the Android SDK; CI has both, the agent host does not.
   app the price comes from Google Play, and no text, link or button points to another way to pay (so
   the `#site` page, which says €1, does not open there). The web demo is open and sells nothing.
 - **No store submission** without Mark asking for it. Sideloaded APKs and the demo site only.
-- **Public sites:** only `attago.pages.dev` (and its PR previews), `noindex` via `public/_headers`.
-  No custom domain or other public site without Mark's explicit "mag openbaar".
+- **Public sites:** only `attago.pages.dev` (and its PR previews) and `attago.nl`, the custom domain on
+  the same Pages project that Mark asked for on 23 December 2026. Both `noindex` via
+  `public/_headers` until Mark says search engines may show them. No other domain or public site
+  without Mark's explicit "mag openbaar".
 - **Signing:** the release key lives outside the repo (`~/.config/attago/` on the agent host) and in
   the repo secrets `ATTAGO_KEYSTORE_B64`, `ATTAGO_KEYSTORE_PASSWORD`, `ATTAGO_KEY_PASSWORD`
   (alias `attago`, set in the workflow). Never commit a `.jks`/`.keystore` (`.gitignore` refuses them). Losing the
