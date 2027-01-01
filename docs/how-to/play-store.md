@@ -1,6 +1,9 @@
-# How to put Attago on Google Play
+# Attago on Google Play
 
-Attago is not on Google Play yet. This is the route, the texts and the answers for the forms.
+Attago is on Google Play: production build 36, version 0.1.0
+(https://play.google.com/store/apps/details?id=work.westerweel.attago). The steps below are the
+route it took, kept as the record of the texts and form answers; a later release follows the
+[agent] steps in sections 5 and 6.
 **A store release needs Mark's word** (AGENTS.md, Rules): nothing here uploads by itself, and an
 agent submits nothing to Play without his yes for that version.
 

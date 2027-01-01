@@ -20,6 +20,7 @@ done_means:
   - {item: "AGENTS.md and docs/how-to/release.md: commands, rules, install, rollback, signing", status: done, evidence: "https://github.com/MWest2020/attago/pull/1"}
   - {item: "The app full-screen on a phone (no mock phone frame inside the real one, no overflowing header)", status: done, evidence: "https://github.com/MWest2020/attago/pull/4"}
   - {item: "Mark installed the APK on his phone and demoed it for the Instagram post of 9 Dec 2026", status: open, evidence: ""}
+  - {item: "Attago is on Google Play (production build 36, version 0.1.0), with the one-time unlock built on Play Billing", status: done, evidence: "https://play.google.com/store/apps/details?id=work.westerweel.attago, https://github.com/MWest2020/attago/pull/15"}
 nl:
   goal: "Een calisthenics-app voor volwassenen die fit willen worden: elke dag een plan met eigen lichaamsgewicht, oefeningen voorgedaan door een bewegend poppetje, een begeleide training, open gebouwd."
   phase: "Een installeerbare demo"
